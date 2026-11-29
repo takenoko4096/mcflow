@@ -9,6 +9,7 @@ import io.github.takenoko4096.bcl.tokenizer.SourceSpan
 import io.github.treesitter.jtreesitter.Language
 import io.github.treesitter.jtreesitter.Parser
 import io.github.treesitter.jtreesitter.mcflow.TreeSitterMcflow
+import io.github.treesitter.jtreesitter.mcfunction.TreeSitterMcfunction
 import org.eclipse.lsp4j.DidChangeTextDocumentParams
 import org.eclipse.lsp4j.DidCloseTextDocumentParams
 import org.eclipse.lsp4j.DidOpenTextDocumentParams
@@ -115,6 +116,8 @@ class BclIncrementalTextDocumentService(private val server: BedrockCommandLangua
     override fun didSave(params: DidSaveTextDocumentParams) {}
 
     companion object {
-        val TREE_SITTER_MCFLOW_PARSER = Parser(Language(TreeSitterMcflow.language()))
+        val TREE_SITTER_MCFUNCTION_PARSER = Parser(Language(TreeSitterMcfunction.mcfunction()))
+
+        val TREE_SITTER_MCFLOW_PARSER = Parser(Language(TreeSitterMcflow.mcflow()))
     }
 }
