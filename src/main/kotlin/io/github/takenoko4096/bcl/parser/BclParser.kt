@@ -935,7 +935,7 @@ class BclParser(
         }
 
         // TODO beta
-        val node = if (sender.beta && sender.extension && peekIgnoreNewLine().value.startsWith(Symbol.AT.value)) {
+        val node = if (sender.beta && sender.isMcflow && peekIgnoreNewLine().value.startsWith(Symbol.AT.value)) {
             statement()
         }
         else {

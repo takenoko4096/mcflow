@@ -153,7 +153,7 @@ class BclTokenizer(
         }
 
         val radix = run {
-            if (!sender.extension) return@run Radix.DECIMAL
+            if (!sender.isMcflow) return@run Radix.DECIMAL
 
             if (peek() != KeyChar.ZERO) return@run Radix.DECIMAL
 
@@ -183,7 +183,7 @@ class BclTokenizer(
 
         // ([0] == 小数点 or 指数指定 'e') and 10進 and ([1] <: 基数)
         if (!isOver()
-            && (peek() == KeyChar.DECIMAL_POINT || (peek() == KeyChar.EXPONENTIAL && sender.extension))
+            && (peek() == KeyChar.DECIMAL_POINT || (peek() == KeyChar.EXPONENTIAL && sender.isMcflow))
             && radix.value == 10
             && peek(1) in KeyChar.NUMBER_CHAR_SEQUENCE.slice(0..<radix.value)
         ) {
@@ -230,7 +230,7 @@ class BclTokenizer(
         val suffix = peek()
         var signed = true
         var integerPostfix: Char? = null
-        if (sender.extension && suffix == KeyChar.UNSIGNED) {
+        if (sender.isMcflow && suffix == KeyChar.UNSIGNED) {
             signed = false
             end = getCurrentSourcePosition()
             next()
@@ -331,7 +331,7 @@ class BclTokenizer(
 
                 // ただし改行お前はダメだ
                 if (c == KeyChar.LINEBREAK) {
-                    if (sender.extension) {
+                    if (sender.isMcflow) {
                         next()
                         continue
                     }
@@ -370,7 +370,7 @@ class BclTokenizer(
 
         val start = getCurrentSourcePosition()
 
-        if (sender.extension && testThenAdvance(KeyChar.BLOCK_COMMENT_START_SEQUENCE)) {
+        if (sender.isMcflow && testThenAdvance(KeyChar.BLOCK_COMMENT_START_SEQUENCE)) {
             var count = 1
             var start = start
             var end: SourcePosition
@@ -600,63 +600,30 @@ class BclTokenizer(
         return word()
     }
 
-    data class BclTokenizationCheckpoint(
-        val sourcePosition: SourcePosition,
-        val previousTokenType: TokenType?,
-        val tokenIndex: Int,
-        val commentIndex: Int
-    )
-
     data class BclTokenizationResult(
         val tokens: List<Token>,
-        val comments: List<BclComment>,
-        val checkpoints: List<BclTokenizationCheckpoint>
+        val comments: List<BclComment>
     )
-
-    private val checkpoints = mutableListOf<BclTokenizationCheckpoint>()
 
     fun tokenize(): BclTokenizationResult {
         val tokens = mutableListOf<Token>()
         val comments = mutableListOf<BclComment>()
 
-        var previousToken: Token? = null
-
-        // checkpoints.clear()
-
-        // 最初のcheckpoint
-        /*checkpoints.add(
-            BclTokenizationCheckpoint(
-                sourcePosition = getCurrentSourcePosition(),
-                previousTokenType = null,
-                tokenIndex = 0,
-                commentIndex = 0,
-            )
-        )*/
+        var previous: Token? = null
+        var current: Token
 
         try {
             while (!isOver()) {
-                val token = token(previousToken, comments) ?: break
-
-                tokens.add(token)
-                previousToken = token
-
-                /*if (token `is` Symbol.NEWLINE) {
-                    checkpoints.add(
-                        BclTokenizationCheckpoint(
-                            sourcePosition = getCurrentSourcePosition(),
-                            previousTokenType = previousToken.type,
-                            tokenIndex = tokens.size,
-                            commentIndex = comments.size,
-                        )
-                    )
-                }*/
+                current = token(previous, comments) ?: break
+                tokens.add(current)
+                previous = current
             }
 
-            return BclTokenizationResult(tokens, comments, checkpoints.toList())
+            return BclTokenizationResult(tokens, comments)
         }
         catch (error: BclTokenizationException) {
             tokens.add(invalid(error.sourceSpan, TokenType.UNKNOWN, error.description))
-            return BclTokenizationResult(tokens, comments, checkpoints)
+            return BclTokenizationResult(tokens, comments)
         }
         finally {
             cursor = 0

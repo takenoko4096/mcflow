@@ -1,13 +1,17 @@
 package io.github.takenoko4096.bcl.server
 
+import io.github.takenoko4096.bcl.ast.BclComment
 import io.github.takenoko4096.bcl.brigadier.CommandSender
-import io.github.takenoko4096.bcl.parser.BclParser
 import io.github.takenoko4096.bcl.tokenizer.BclTokenizer
 import io.github.takenoko4096.bcl.tokenizer.KeyChar
 import io.github.takenoko4096.bcl.tokenizer.SourcePosition
-import io.github.takenoko4096.bcl.tokenizer.SourceSpan
+import io.github.takenoko4096.bcl.tokenizer.Token
+import io.github.treesitter.jtreesitter.InputEdit
+import io.github.treesitter.jtreesitter.InputEncoding
 import io.github.treesitter.jtreesitter.Language
 import io.github.treesitter.jtreesitter.Parser
+import io.github.treesitter.jtreesitter.Point
+import io.github.treesitter.jtreesitter.Tree
 import io.github.treesitter.jtreesitter.mcflow.TreeSitterMcflow
 import io.github.treesitter.jtreesitter.mcfunction.TreeSitterMcfunction
 import org.eclipse.lsp4j.DidChangeTextDocumentParams
@@ -18,106 +22,149 @@ import org.eclipse.lsp4j.TextDocumentContentChangeEvent
 import org.eclipse.lsp4j.services.TextDocumentService
 
 class BclIncrementalTextDocumentService(private val server: BedrockCommandLanguageServer) : TextDocumentService {
-    private val documents = mutableMapOf<String, CommandDocumentParseResult>()
+    data class CommandDocumentState(
+        val sender: CommandSender,
+        val parser: Parser,
+        var sourceCode: String,
+        var tree: Tree,
+        val tokens: MutableList<Token>,
+        val comments: MutableList<BclComment>
+    )
 
-    private fun normalizeSourceCode(text: String): String {
+    private val documents = mutableMapOf<String, CommandDocumentState>()
+
+    private fun normalizeLinebreak(text: String): String {
         return text
             .replace(KeyChar.WINDOWS_LINE_SEPARATOR_SEQUENCE, KeyChar.LINEBREAK.toString())
             .replace(KeyChar.MAC_LINE_SEPARATOR, KeyChar.LINEBREAK)
     }
 
-    private fun parseAll(text: String, sender: CommandSender): CommandDocumentParseResult {
-        val sourceCode = normalizeSourceCode(text)
-        val tokenizer = BclTokenizer(sourceCode, sender, interpretComments = true)
-
-        if (text.isEmpty()) {
-            return CommandDocumentParseResult.Read(sender, sourceCode)
-        }
-
-        val tokenizationResult = try {
-            tokenizer.tokenize()
-        }
-        catch (_: Throwable) {
-            return CommandDocumentParseResult.Read(sender, sourceCode)
-        }
-
-        val parser = BclParser(
-            sourceCode,
-            tokenizationResult.tokens,
-            sourceSpan = SourceSpan.toSourceSpan(sourceCode, sourceCode.indices),
-            overSourcePosition = SourcePosition.toSourcePosition(sourceCode, sourceCode.length)!!,
-            server.dispatcher,
-            server.commentCommandDispatcher,
-            sender
-        )
-
-        val block = try {
-            parser.parse()
-        }
-        catch (_: Throwable) {
-            return CommandDocumentParseResult.Tokenized(
-                sender,
-                sourceCode,
-                tokenizationResult.tokens,
-                tokenizationResult.comments
-            )
-        }
-
-        return CommandDocumentParseResult.Parsed(
-            sender,
-            sourceCode,
-            tokenizationResult.tokens,
-            tokenizationResult.comments,
-            block
-        )
-    }
-
-    private fun updateSourceCode(origin: String, changes: List<TextDocumentContentChangeEvent>): String {
-        var sourceCode = origin
-
-        for (change in changes) {
-            val range = change.range
-            val start = SourcePosition.from(sourceCode, range.start)
-            val endExclusive = SourcePosition.from(sourceCode, range.end)
-            sourceCode = buildString {
-                append(sourceCode.slice(0..<start.index))
-                append(normalizeSourceCode(change.text))
-                append(sourceCode.slice(endExclusive.index..sourceCode.lastIndex))
-            }
-        }
-
-        return sourceCode
-    }
-
     override fun didOpen(params: DidOpenTextDocumentParams) {
         val textDocument = params.textDocument
-        val sender = CommandSender(extension = textDocument.uri.endsWith(".mcflow"))
-        documents[textDocument.uri] = parseAll(textDocument.text, sender)
+        val sender = CommandSender(isMcflow = textDocument.uri.endsWith(".mcflow"))
+
+        val treeSitterParser = Parser(if (sender.isMcflow) MCFLOW_LANGUAGE else MCFUNCTION_LANGUAGE)
+
+        val sourceCode = normalizeLinebreak(textDocument.text)
+        val tree = treeSitterParser.parse(sourceCode).orElseThrow()
+
+        val tokenizer = BclTokenizer(sourceCode, sender, interpretComments = true)
+        val tokenizationResult = tokenizer.tokenize()
+
+        // TODO: parse
+
+        documents[textDocument.uri] = CommandDocumentState(
+            sender = sender,
+            parser = treeSitterParser,
+            sourceCode = sourceCode,
+            tree = tree,
+            tokens = tokenizationResult.tokens.toMutableList(),
+            comments = tokenizationResult.comments.toMutableList()
+        )
     }
 
-    // TODO
-    override fun didChange(params: DidChangeTextDocumentParams) {
-        val textDocument = params.textDocument
-        val documentParseResult = documents[textDocument.uri]!!
+    private fun toByteOffset(sourceCode: String, index: Int): Int {
+        return sourceCode.substring(0, index).toByteArray(Charsets.UTF_8).size
+    }
 
-        val newSourceCode = updateSourceCode(documentParseResult.sourceCode, params.contentChanges)
+    private fun toTreeSitterPoint(sourceCode: String, index: Int): Point {
+        val prefix = sourceCode.substring(0, index)
+        val lastLineBreak = prefix.lastIndexOf(KeyChar.LINEBREAK)
 
-        // 前回の解析が tokenize に失敗していたら全文再解析でok
-        if (documentParseResult !is CommandDocumentParseResult.Tokenized) {
-            documents[textDocument.uri] = parseAll(newSourceCode, documentParseResult.sender)
-            return
+        val row = prefix.count { it == KeyChar.LINEBREAK }
+        val column = prefix.substring(lastLineBreak + 1).toByteArray(Charsets.UTF_8).size
+
+        return Point(row, column)
+
+    }
+
+    private fun createInputEdit(oldSourceCode: String, newSourceCode: String, startIndex: Int, oldEndExclusiveIndex: Int, newEndExclusiveIndex: Int): InputEdit {
+        return InputEdit(
+            toByteOffset(oldSourceCode, startIndex),
+            toByteOffset(oldSourceCode, oldEndExclusiveIndex),
+            toByteOffset(newSourceCode, newEndExclusiveIndex),
+
+            toTreeSitterPoint(oldSourceCode, startIndex),
+            toTreeSitterPoint(oldSourceCode, oldEndExclusiveIndex),
+            toTreeSitterPoint(newSourceCode, newEndExclusiveIndex)
+        )
+    }
+
+    private fun applyChange(oldSourceCode: String, change: TextDocumentContentChangeEvent): Pair<String, InputEdit> {
+        val range = change.range
+
+        val startIndex: Int
+        val oldEndExclusiveIndex: Int
+
+        if (range == null) {
+            startIndex = 0
+            oldEndExclusiveIndex = oldSourceCode.length
+        }
+        else {
+            startIndex = SourcePosition.from(oldSourceCode, position = range.start).index
+            oldEndExclusiveIndex = SourcePosition.from(oldSourceCode, position = range.end).index
         }
 
-        val oldTokens = documentParseResult.tokens
+        val insertedText = normalizeLinebreak(change.text)
+
+        val newSourceCode = buildString {
+            append(oldSourceCode.substring(0, startIndex))
+            append(insertedText)
+            append(oldSourceCode.substring(oldEndExclusiveIndex))
+        }
+
+        val inputEdit = createInputEdit(
+            oldSourceCode,
+            newSourceCode,
+            startIndex,
+            oldEndExclusiveIndex,
+            startIndex + insertedText.length
+        )
+
+        return newSourceCode to inputEdit
     }
 
-    override fun didClose(params: DidCloseTextDocumentParams) {}
+    override fun didChange(params: DidChangeTextDocumentParams) {
+        val state = documents[params.textDocument.uri] ?: return
+
+        val oldTree = state.tree
+
+        for (change in params.contentChanges) {
+            val (newSourceCode, inputEdit) = applyChange(state.sourceCode, change)
+
+            oldTree.edit(inputEdit)
+            state.sourceCode = newSourceCode
+        }
+
+        val newTree = state.parser.parse(state.sourceCode, InputEncoding.UTF_8, oldTree).orElseThrow()
+
+        val structureChangedRanges = oldTree.getChangedRanges(newTree)
+
+        oldTree.close()
+        state.tree = newTree
+
+        for (range in structureChangedRanges) {
+
+        }
+
+        for (range in params.contentChanges) {
+
+        }
+    }
+
+    override fun didClose(params: DidCloseTextDocumentParams) {
+        val textDocument = params.textDocument
+        val state = documents[textDocument.uri] ?: return
+        state.tree.close()
+        state.parser.close()
+        documents.remove(textDocument.uri)
+    }
 
     override fun didSave(params: DidSaveTextDocumentParams) {}
 
     companion object {
-        val TREE_SITTER_MCFUNCTION_PARSER = Parser(Language(TreeSitterMcfunction.mcfunction()))
+        val MCFUNCTION_LANGUAGE = Language(TreeSitterMcfunction.mcfunction())
 
-        val TREE_SITTER_MCFLOW_PARSER = Parser(Language(TreeSitterMcflow.mcflow()))
+        val MCFLOW_LANGUAGE = Language(TreeSitterMcflow.mcflow())
     }
 }

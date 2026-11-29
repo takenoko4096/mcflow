@@ -1,7 +1,6 @@
 package io.github.takenoko4096.bcl.server
 
 import io.github.takenoko4096.bcl.ast.Block
-import io.github.takenoko4096.bcl.ast.BclComment
 import io.github.takenoko4096.bcl.completer.BclCompletionContext
 import io.github.takenoko4096.bcl.brigadier.BclDiagnostic
 import io.github.takenoko4096.bcl.brigadier.node.Command
@@ -34,7 +33,7 @@ class BclTextDocumentService(private val server: BedrockCommandLanguageServer) :
 
     private fun parse(uri: String?, text: String, extension: Boolean): CommandDocument {
         val sender = files[uri]?.sender ?: CommandSender()
-        sender.extension = extension
+        sender.isMcflow = extension
 
         val sourceCode = text
             .replace(KeyChar.WINDOWS_LINE_SEPARATOR_SEQUENCE, KeyChar.LINEBREAK.toString())

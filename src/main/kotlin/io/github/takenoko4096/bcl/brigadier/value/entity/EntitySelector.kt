@@ -38,7 +38,7 @@ class EntitySelector(val type: SelectorType, val arguments: SelectorArguments) {
 
             val tokenizer = BclTokenizer(
                 string,
-                context.sender.copy(extension = false),
+                context.sender.copy(isMcflow = false),
                 interpretComments = false
             )
             val tokenizationResult = tokenizer.tokenize()

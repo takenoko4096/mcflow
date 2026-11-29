@@ -6,6 +6,6 @@ data class CommandSender(
     var permissionLevel: CommandPermissionLevel = CommandPermissionLevel.GAME_DIRECTOR,
     var behaviorUnvanillaReport: BclSeverity? = BclSeverity.ERROR,
     var resourceUnvanillaReport: BclSeverity? = BclSeverity.WARNING,
-    var extension: Boolean = false,
+    var isMcflow: Boolean = false,
     val beta: Boolean = false
 )

@@ -1,5 +1,6 @@
 package io.github.takenoko4096.bcl.tokenizer
 
+import io.github.treesitter.jtreesitter.Point
 import org.eclipse.lsp4j.Position
 
 data class SourcePosition(val line: Int, val column: Int, val index: Int) {
@@ -40,6 +41,10 @@ data class SourcePosition(val line: Int, val column: Int, val index: Int) {
         return Position(line, column)
     }
 
+    fun toTreeSitterPoint(): Point {
+        return Point(line, column)
+    }
+
     companion object {
         val ZERO = SourcePosition(0, 0, 0)
 
@@ -52,6 +57,25 @@ data class SourcePosition(val line: Int, val column: Int, val index: Int) {
             var linebreakCursor = 0
 
             while (!(line == position.line && (cursor - linebreakCursor) == position.character) && cursor < sourceCode.length) {
+                currentChar = sourceCode[cursor]
+                cursor++
+
+                if (currentChar == KeyChar.LINEBREAK) {
+                    line++
+                    linebreakCursor = cursor
+                }
+            }
+
+            return SourcePosition(line, cursor - linebreakCursor, cursor)
+        }
+
+        fun from(sourceCode: String, point: Point): SourcePosition {
+            var cursor = 0
+            var currentChar: Char
+            var line = 0
+            var linebreakCursor = 0
+
+            while (!(line == point.row && (cursor - linebreakCursor) == point.column) && cursor < sourceCode.length) {
                 currentChar = sourceCode[cursor]
                 cursor++
 

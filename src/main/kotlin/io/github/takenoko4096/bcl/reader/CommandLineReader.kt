@@ -10,7 +10,7 @@ import io.github.takenoko4096.bcl.tokenizer.Symbol
 import io.github.takenoko4096.bcl.tokenizer.Token
 import io.github.takenoko4096.bcl.tokenizer.`is`
 
-class CommandLineReader private constructor(
+class CommandLineReader public constructor(
     sourceCode: String,
     tokens: List<Token>,
     override val sourceSpan: SourceSpan,
@@ -34,9 +34,6 @@ class CommandLineReader private constructor(
     }
 
     companion object {
-        /**
-         * TODO: '\' + '\n' + comment のときの挙動を直したい
-         */
         fun of(reader: TokenSeqReader, sender: CommandSender): CommandLineReader {
             val sourceCode = reader.sourceCode
             val preprocessedSemanticTokens = mutableListOf<BclSemanticToken>()
@@ -60,7 +57,7 @@ class CommandLineReader private constructor(
             if (!reader.isOver()) {
                 val t = reader.peek()
 
-                if (sender.extension && t `is` Symbol.DIVIDE) {
+                if (sender.isMcflow && t `is` Symbol.DIVIDE) {
                     preprocessedSemanticTokens.add(
                         BclSemanticToken(BclSemanticTokenType.SYMBOL, t.sourceSpan)
                     )
@@ -122,7 +119,7 @@ class CommandLineReader private constructor(
 
                 // エスケープ改行はコマンドの一部として消費する。
                 if (
-                    sender.extension &&
+                    sender.isMcflow &&
                     !isCommentCommand &&
                     current `is` Symbol.ESCAPE &&
                     !reader.isOver() &&
@@ -183,6 +180,69 @@ class CommandLineReader private constructor(
                 overSourcePosition = endExclusivePosition,
                 exceptionConstructor = ::BclParseException,
                 preprocessedSemanticTokens = preprocessedSemanticTokens,
+                isCommentCommand = isCommentCommand
+            )
+        }
+
+        fun from(sourceCode: String, tokens: List<Token>, sourceSpan: SourceSpan, overSourcePosition: SourcePosition, sender: CommandSender): CommandLineReader {
+            val processedTokens = mutableListOf<Token>()
+            val semanticTokens = mutableListOf<BclSemanticToken>()
+
+            var isCommentCommand = false
+            var index = 0
+
+            // 行頭の / または #/ を除去
+            if (tokens.isNotEmpty()) {
+                if (sender.isMcflow && tokens[0] `is` Symbol.DIVIDE) {
+                    semanticTokens.add(
+                        BclSemanticToken(BclSemanticTokenType.SYMBOL, tokens[0].sourceSpan)
+                    )
+                    index = 1
+                }
+                else if (
+                    tokens.size >= 2 &&
+                    tokens[0] `is` Symbol.HASH &&
+                    tokens[1] `is` Symbol.DIVIDE
+                ) {
+                    semanticTokens.add(
+                        BclSemanticToken(BclSemanticTokenType.COMMENT, tokens[0].sourceSpan)
+                    )
+                    semanticTokens.add(
+                        BclSemanticToken(BclSemanticTokenType.COMMENT, tokens[1].sourceSpan)
+                    )
+                    index = 2
+                    isCommentCommand = true
+                }
+            }
+
+            // エスケープ改行を除去
+            while (index < tokens.size) {
+                val current = tokens[index]
+
+                if (
+                    sender.isMcflow &&
+                    current `is` Symbol.ESCAPE &&
+                    index + 1 < tokens.size &&
+                    tokens[index + 1] `is` Symbol.NEWLINE
+                ) {
+                    semanticTokens.add(
+                        BclSemanticToken(BclSemanticTokenType.SYMBOL, current.sourceSpan)
+                    )
+                    index += 2
+                    continue
+                }
+
+                processedTokens.add(current)
+                index++
+            }
+
+            return CommandLineReader(
+                sourceCode = sourceCode,
+                tokens = processedTokens,
+                sourceSpan = sourceSpan,
+                overSourcePosition = overSourcePosition,
+                exceptionConstructor = ::BclParseException,
+                preprocessedSemanticTokens = semanticTokens,
                 isCommentCommand = isCommentCommand
             )
         }
