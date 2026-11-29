@@ -3,13 +3,14 @@ package io.github.takenoko4096.bcl
 import io.github.treesitter.jtreesitter.Language
 import io.github.treesitter.jtreesitter.Parser
 import io.github.treesitter.jtreesitter.mcflow.TreeSitterMcflow
+import io.github.treesitter.jtreesitter.mcfunction.TreeSitterMcfunction
 import java.io.PrintStream
 
 fun main() {
     System.setOut(PrintStream(System.out, true, Charsets.UTF_8))
     System.setErr(PrintStream(System.err, true, Charsets.UTF_8))
 
-    val language = Language(TreeSitterMcflow.language())
+    val language = Language(TreeSitterMcflow.mcflow())
     val parser = Parser(language)
 
     val tree = parser.parse(
@@ -127,6 +128,25 @@ fun main() {
         say final command
         """.trimIndent()
     ).orElseThrow()
+
+    println(Parser(Language(TreeSitterMcfunction.mcfunction())).parse(
+        """
+            # standalone comment
+              # indented comment
+
+            give @s apple
+
+              give @s apple
+
+            give @s apple # trailing comment
+            give @s apple #/ comment command
+
+            say "escaped quote: \" and # comment"
+
+            say "unterminated string
+            give @s apple
+        """.trimIndent()
+    ).orElseThrow().rootNode)
 
     println(tree.rootNode)
 }

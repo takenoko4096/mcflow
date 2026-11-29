@@ -12,18 +12,18 @@
         },
         {
             "name": "mcfunction",
-            "camelcase": "McFunction",
-            "title": "McFunction",
+            "camelcase": "Mcfunction",
+            "title": "Mcfunction",
             "scope": "source.mcfunction",
             "file-types": ["mcfunction"],
             "injection-regex": "^mcfunction$",
-            "class-name": "TreeSitterMcFunction"
+            "class-name": "TreeSitterMcfunction"
         }
     ],
     "metadata": {
         "version": "0.1.0",
         "license": "MIT",
-        "description": "Mcflow grammar for tree-sitter",
+        "description": "Mcflow and McFunction grammar for tree-sitter",
         "authors": [
             {
                 "name": "takenoko4096",
