@@ -22,7 +22,7 @@ sealed class CommandLineParseResult(
     val completionCandidates: List<CompletionCandidate>,
     diagnostics: List<BclDiagnostic>,
     sourceSpan: SourceSpan, // = end は usedCommandLineReader.sourceSpan.end でいい start はだめかも 先頭の / とかは of() したら消えるから別にいいのか？
-    val usedCommandLineReader: CommandLineReader,
+    val reader: CommandLineReader,
     val semanticTokens: List<BclSemanticToken>
 ) : Node(sourceSpan, diagnostics) {
     class Successful(
@@ -35,7 +35,7 @@ sealed class CommandLineParseResult(
         completionCandidates: List<CompletionCandidate>,
         diagnostics: List<BclDiagnostic>,
         sourceSpan: SourceSpan,
-        usedSubReader: CommandLineReader,
+        reader: CommandLineReader,
         semanticTokens: List<BclSemanticToken>,
         val resultValue: Any?
     ) : CommandLineParseResult(
@@ -48,7 +48,7 @@ sealed class CommandLineParseResult(
         completionCandidates,
         diagnostics,
         sourceSpan,
-        usedSubReader,
+        reader,
         semanticTokens
     ) {
         override fun toString(): String {
@@ -66,7 +66,7 @@ sealed class CommandLineParseResult(
         completionCandidates: List<CompletionCandidate>,
         diagnostics: List<BclDiagnostic>,
         sourceSpan: SourceSpan,
-        usedSubReader: CommandLineReader,
+        reader: CommandLineReader,
         semanticTokens: List<BclSemanticToken>
     ) : CommandLineParseResult(
         command,
@@ -78,7 +78,7 @@ sealed class CommandLineParseResult(
         completionCandidates,
         diagnostics,
         sourceSpan,
-        usedSubReader,
+        reader,
         semanticTokens
     ) {
         override fun toString(): String {
@@ -107,7 +107,7 @@ sealed class CommandLineParseResult(
             completionCandidates = emptyList(),
             diagnostics = emptyList(),
             sourceSpan = reader.sourceSpan,
-            usedSubReader = reader,
+            reader = reader,
             semanticTokens = reader.preprocessedSemanticTokens
         )
     }

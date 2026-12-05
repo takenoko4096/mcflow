@@ -321,7 +321,7 @@ class BclTextDocumentService(private val server: BedrockCommandLanguageServer) :
         val fakeFile = parse(null, text, extension = textDocument.uri.endsWith(".mcflow"))
         val result: CommandLineParseResult = getLastLineParseResult(fakeFile.block) ?: return CompletableFuture.completedFuture(null)
 
-        if (params.position.line > result.usedCommandLineReader.overSourcePosition.line) {
+        if (params.position.line > result.reader.overSourcePosition.line) {
             return CompletableFuture.completedFuture(null)
         }
 
