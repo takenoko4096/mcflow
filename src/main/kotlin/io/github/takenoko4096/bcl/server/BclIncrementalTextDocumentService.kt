@@ -2,6 +2,8 @@ package io.github.takenoko4096.bcl.server
 
 import io.github.takenoko4096.bcl.ast.BclComment
 import io.github.takenoko4096.bcl.brigadier.CommandSender
+import io.github.takenoko4096.bcl.parser.BclSyntaxTreeBuilder
+import io.github.takenoko4096.bcl.parser.SyntaxTreeBuildContext
 import io.github.takenoko4096.bcl.tokenizer.BclTokenizer
 import io.github.takenoko4096.bcl.tokenizer.KeyChar
 import io.github.takenoko4096.bcl.tokenizer.SourcePosition
@@ -51,14 +53,25 @@ class BclIncrementalTextDocumentService(private val server: BedrockCommandLangua
         val tokenizer = BclTokenizer(sourceCode, sender, interpretComments = true)
         val tokenizationResult = tokenizer.tokenize()
 
-        // TODO: parse
+        val builder = BclSyntaxTreeBuilder(
+            sender = sender,
+            vanillaCommandDispatcher = server.dispatcher,
+            commentCommandDispatcher = server.commentCommandDispatcher
+        )
+
+        val tokens = tokenizationResult.tokens.toMutableList()
+
+        builder.build(
+            context = SyntaxTreeBuildContext(sourceCode, tokens),
+            tree
+        )
 
         documents[textDocument.uri] = CommandDocumentState(
             sender = sender,
             parser = treeSitterParser,
             sourceCode = sourceCode,
             tree = tree,
-            tokens = tokenizationResult.tokens.toMutableList(),
+            tokens = tokens,
             comments = tokenizationResult.comments.toMutableList()
         )
     }

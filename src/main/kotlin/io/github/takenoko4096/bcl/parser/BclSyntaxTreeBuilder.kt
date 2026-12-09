@@ -8,6 +8,7 @@ import io.github.takenoko4096.bcl.brigadier.CommandSender
 import io.github.takenoko4096.bcl.brigadier.dispatcher.CommandDispatcher
 import io.github.takenoko4096.bcl.reader.CommandLineReader
 import io.github.takenoko4096.bcl.tokenizer.SourcePosition
+import io.github.treesitter.jtreesitter.Tree
 
 class BclSyntaxTreeBuilder(
     private val sender: CommandSender,
@@ -16,7 +17,11 @@ class BclSyntaxTreeBuilder(
 ) {
     typealias TreeSitterNode = io.github.treesitter.jtreesitter.Node
 
-    fun block(context: SyntaxTreeBuildContext, node: TreeSitterNode): Block {
+    fun build(context: SyntaxTreeBuildContext, tree: Tree): Block {
+        return block(context, tree.rootNode)
+    }
+
+    private fun block(context: SyntaxTreeBuildContext, node: TreeSitterNode): Block {
         val sourceSpan = context.toSourceSpan(node.range)
         val nodes = mutableListOf<Node>()
         val diagnostics = mutableListOf<BclDiagnostic>()
