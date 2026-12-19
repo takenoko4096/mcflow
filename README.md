@@ -14,6 +14,9 @@ Minecraft Bedrock Edition用高精度コマンド言語サーバー及びその�
 - `RawTextComponentArgumentType`
   - セレクターの補完
 
+### incremental parser
+- 再解析範囲の特定
+
 ## 既知のバグ
 
 ### 原因特定済
