@@ -5,41 +5,33 @@ import org.eclipse.lsp4j.Range
 import java.util.Objects
 
 // end inclusive
-data class SourceSpan(val start: SourcePosition, val end: SourcePosition) {
+data class SourceSpan(
+    val start: SourcePosition,
+    val end: SourcePosition,
+) {
     init {
-        if (end.index < start.index) {
-            throw IllegalArgumentException("end ${end.index} ($end) < start ${start.index} ($start)")
+        require(end.index >= start.index) {
+            "Invalid source span: $start..$end"
         }
     }
 
-    fun trimEdge(): SourceSpan? {
-        val newStart = SourcePosition(start.line, start.column + 1, start.index + 1)
-        val newEnd = SourcePosition(end.line, end.column - 1, end.index - 1)
-        return if (newEnd.index < newStart.index) null else newStart..newEnd
-    }
+    val startIndex: Int
+        get() = start.index
 
-    override fun hashCode(): Int {
-        return Objects.hash(start, end)
-    }
+    val endIndexExclusive: Int
+        get() = end.index + 1
 
-    override fun equals(other: Any?): Boolean {
-        return if (other !is SourceSpan) false
-        else start == other.start && end == other.end
-    }
+    val length: Int
+        get() = end.index - start.index + 1
 
-    override fun toString(): String {
-        return if (start == end) start.toString() else "$start to $end"
-    }
+    operator fun contains(other: SourceSpan) = startIndex <= other.startIndex && endIndexExclusive >= other.endIndexExclusive
 
-    operator fun contains(other: SourceSpan): Boolean {
-        val range = start.index..end.index
-        return other.start.index in range && other.end.index in range
-    }
+    fun contains(position: SourcePosition) = position.index in startIndex until endIndexExclusive
 
-    operator fun contains(position: SourcePosition): Boolean {
-        return position.index in start.index..end.index
-    }
-
+    /**
+     * 既存 API。
+     * LSP Position は UTF-16 基準。
+     */
     operator fun contains(position: Position): Boolean {
         return if (position.line == start.line) {
             position.character >= start.column
@@ -55,6 +47,95 @@ data class SourceSpan(val start: SourcePosition, val end: SourcePosition) {
         }
     }
 
+    /**
+     * 先頭と末尾の1文字を除いた範囲。
+     */
+    fun trimEdge(sourceCode: String): SourceSpan? {
+        val newStartIndex = startIndex + 1
+        val newEndIndex = end.index - 1
+
+        if (newStartIndex > newEndIndex) return null
+
+        val newStart = SourcePosition.toSourcePosition(
+            sourceCode,
+            newStartIndex,
+        ) ?: return null
+
+        val newEnd = SourcePosition.toSourcePosition(
+            sourceCode,
+            newEndIndex,
+        ) ?: return null
+
+        return SourceSpan(newStart, newEnd)
+    }
+
+    /**
+     * 旧 API。
+     * 同一行内での利用を想定した互換性用。
+     */
+    @Deprecated("Use trimEdge(sourceCode) for correct multiline handling.")
+    fun trimEdge(): SourceSpan? {
+        val newStartIndex = startIndex + 1
+        val newEndIndex = end.index - 1
+
+        if (newStartIndex > newEndIndex) return null
+
+        return SourceSpan(
+            start.copy(column = start.column + 1, index = newStartIndex),
+            end.copy(column = end.column - 1, index = newEndIndex),
+        )
+    }
+
+    /**
+     * 除外範囲を取り除いた残りの範囲を返す。
+     *
+     * 全ての演算を絶対インデックス基準で行う。
+     */
+    fun exclude(exclusions: List<SourceSpan>, sourceCode: String): List<SourceSpan> {
+        var remaining = listOf(startIndex until endIndexExclusive)
+
+        for (exclusion in exclusions) {
+            val exclusionRange = exclusion.startIndex until exclusion.endIndexExclusive
+
+            remaining = remaining.flatMap { range ->
+                if (range.last < exclusionRange.first || exclusionRange.last < range.first) {
+                    listOf(range)
+                }
+                else {
+                    buildList {
+                        if (range.first < exclusionRange.first) {
+                            add(range.first until exclusionRange.first)
+                        }
+
+                        if (exclusionRange.last < range.last) {
+                            add((exclusionRange.last + 1)..range.last)
+                        }
+                    }
+                }
+            }
+        }
+
+        return remaining.mapNotNull { range ->
+            if (range.isEmpty()) return@mapNotNull null
+
+            val newStart = SourcePosition.toSourcePosition(
+                sourceCode,
+                range.first,
+            ) ?: return@mapNotNull null
+
+            val newEnd = SourcePosition.toSourcePosition(
+                sourceCode,
+                range.last,
+            ) ?: return@mapNotNull null
+
+            SourceSpan(newStart, newEnd)
+        }
+    }
+
+    /**
+     * 旧 API。
+     */
+    @Deprecated("Use exclude(exclusions, sourceCode) for correct multiline handling.")
     fun exclude(exclusions: List<SourceSpan>): List<SourceSpan> {
         var remaining = listOf(this)
 
@@ -79,29 +160,49 @@ data class SourceSpan(val start: SourcePosition, val end: SourcePosition) {
         return remaining
     }
 
-    fun toLsp4jRange(): Range {
-        val startInclusive = start.toLsp4jPosition()
-        val endInclusive = end.toLsp4jPosition()
+    fun toLsp4jRange(sourceCode: String): Range {
+        val endExclusive = SourcePosition.toSourcePosition(
+            sourceCode,
+            endIndexExclusive,
+        ) ?: throw IllegalArgumentException("SourceSpan end exceeds source code length.")
 
-        val endExclusive = Position(endInclusive.line, endInclusive.character + 1)
-
-        return Range(startInclusive, endExclusive)
+        return Range(
+            start.toLsp4jPosition(),
+            endExclusive.toLsp4jPosition(),
+        )
     }
 
+    /**
+     * 旧 API。
+     * 複数行にまたがる範囲では正確な end-exclusive を計算できない。
+     */
+    @Deprecated("Use toLsp4jRange(sourceCode) for correct multiline handling.")
+    fun toLsp4jRange() = Range(
+        start.toLsp4jPosition(),
+        Position(end.line, end.column + 1)
+    )
+
     fun getStringFromSourceCode(sourceCode: String): String {
-        return sourceCode.slice(start.index.coerceIn(sourceCode.indices)..end.index.coerceIn(sourceCode.indices))
+        if (sourceCode.isEmpty()) return ""
+
+        val from = startIndex.coerceIn(0, sourceCode.length)
+        val toExclusive = endIndexExclusive.coerceIn(0, sourceCode.length)
+
+        if (from >= toExclusive) return ""
+
+        return sourceCode.substring(from, toExclusive)
     }
 
     companion object {
-        fun toSourceSpan(string: String, range: IntRange): SourceSpan? {
-            if (range.first !in 0..string.length || range.last !in 0..string.length) {
-                return null
-            }
+        fun toSourceSpan(sourceCode: String, range: IntRange): SourceSpan {
+            require(!range.isEmpty())
+            require(range.first >= 0)
+            require(range.last < sourceCode.length)
 
-            val startSourcePosition = SourcePosition.toSourcePosition(string, range.first)!!
-            val endSourcePosition = SourcePosition.toSourcePosition(string, range.last)!!
+            val start = SourcePosition.toSourcePosition(sourceCode, range.first,)!!
+            val end = SourcePosition.toSourcePosition(sourceCode, range.last,)!!
 
-            return startSourcePosition..endSourcePosition
+            return SourceSpan(start, end)
         }
     }
 }

@@ -114,7 +114,7 @@ class CommandDispatcher(
                 val resultValue = try {
                     context.executor()
                 }
-                catch (error: Throwable) {
+                catch (error: Exception) {
                     return CommandLineParseResult.Failure(
                         best.state.route.firstOrNull() as Command?,
                         sender,

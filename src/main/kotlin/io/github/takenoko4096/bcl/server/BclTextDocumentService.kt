@@ -210,7 +210,7 @@ class BclTextDocumentService(private val server: BedrockCommandLanguageServer) :
                     val string = candidate.inputSourceSpan
                         ?.run {
                             try { getStringFromSourceCode(subSourceCode) }
-                            catch (_: Throwable) { "" }
+                            catch (_: Exception) { "" }
                         }
                         ?: ""
 

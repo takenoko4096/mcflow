@@ -611,7 +611,7 @@ class BclParser(
         return try {
             dispatcher.parse(reader, sender)
         }
-        catch (_: Throwable) {
+        catch (_: Exception) {
             CommandLineParseResult.error(sender, reader, dispatcher)
         }
     }

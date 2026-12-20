@@ -1,5 +1,6 @@
 package io.github.takenoko4096.bcl.server
 
+import io.github.takenoko4096.bcl.parser.SourceRange
 import io.github.takenoko4096.bcl.tokenizer.KeyChar
 import io.github.takenoko4096.bcl.tokenizer.SourcePosition
 import io.github.treesitter.jtreesitter.InputEdit
@@ -13,6 +14,12 @@ data class SourceChange(
     val oldEndExclusiveIndex: Int,
     val newEndExclusiveIndex: Int
 ) {
+    val oldChangedRange: SourceRange
+        get() = SourceRange(startIndex, oldEndExclusiveIndex)
+
+    val newChangedRange: SourceRange
+        get() = SourceRange(startIndex, newEndExclusiveIndex)
+
     fun toInputEdit(): InputEdit {
         return InputEdit(
             toByteOffset(oldSourceCode, startIndex),
@@ -38,6 +45,49 @@ data class SourceChange(
             val column = prefix.substring(lastLineBreak + 1).toByteArray(Charsets.UTF_8).size
 
             return Point(row, column)
+        }
+
+        fun between(oldSourceCode: String, newSourceCode: String): SourceChange {
+            var start = 0
+
+            val commonLength = minOf(
+                oldSourceCode.length,
+                newSourceCode.length
+            )
+
+            while (start < commonLength && oldSourceCode[start] == newSourceCode[start]) {
+                start++
+            }
+
+            // UTF-16 サロゲートペアの途中を境界にしない
+            if (start > 0 && (
+                (start < oldSourceCode.length && Character.isLowSurrogate(oldSourceCode[start])) ||
+                (start < newSourceCode.length && Character.isLowSurrogate(newSourceCode[start]))
+            )) {
+                start--
+            }
+
+            var oldEnd = oldSourceCode.length
+            var newEnd = newSourceCode.length
+
+            while (oldEnd > start && newEnd > start && oldSourceCode[oldEnd - 1] == newSourceCode[newEnd - 1]) {
+                oldEnd--
+                newEnd--
+            }
+
+            // suffix 側もサロゲートペアの途中にならないようにする
+            if (oldEnd < oldSourceCode.length && Character.isHighSurrogate(oldSourceCode[oldEnd - 1])) {
+                oldEnd++
+                newEnd++
+            }
+
+            return SourceChange(
+                oldSourceCode = oldSourceCode,
+                newSourceCode = newSourceCode,
+                startIndex = start,
+                oldEndExclusiveIndex = oldEnd,
+                newEndExclusiveIndex = newEnd
+            )
         }
 
         fun fromContentChangeEvent(oldSourceCode: String, event: TextDocumentContentChangeEvent): SourceChange {

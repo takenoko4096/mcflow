@@ -42,37 +42,40 @@ abstract class JsonObjectArgumentType<T>(name: String) : ArgumentType<T>(name) {
             NoValuedArgument(this, obj.sourceSpan, diagnostics)
         }
 
-        colorValue(obj, semanticTokens)
+        colorValue(obj, context, semanticTokens)
 
         return result
     }
 
-    private fun colorValue(value: CommandJsonValue<*>, semanticTokens: MutableList<BclSemanticToken>) {
+    private fun colorValue(value: CommandJsonValue<*>, context: ArgumentParseContext, semanticTokens: MutableList<BclSemanticToken>) {
         when (value) {
-            is CommandJsonObject -> colorObject(value, semanticTokens)
-            is CommandJsonArray -> colorArray(value, semanticTokens)
+            is CommandJsonObject -> colorObject(value, context, semanticTokens)
+            is CommandJsonArray -> colorArray(value, context, semanticTokens)
             else -> when (value.value) {
                 is Boolean -> semanticTokens.add(BclSemanticToken(BclSemanticTokenType.BOOLEAN, value.sourceSpan))
                 is Number -> semanticTokens.add(BclSemanticToken(BclSemanticTokenType.NUMBER, value.sourceSpan))
-                is String -> colorString(value as CommandJsonValue<String>, BclSemanticTokenType.STRING, semanticTokens)
+                is String -> colorString(value as CommandJsonValue<String>, context, BclSemanticTokenType.STRING, semanticTokens)
             }
         }
     }
 
-    private fun colorArray(arr: CommandJsonArray, semanticTokens: MutableList<BclSemanticToken>) {
-        arr.list.forEach { colorValue(it, semanticTokens) }
+    private fun colorArray(arr: CommandJsonArray, context: ArgumentParseContext, semanticTokens: MutableList<BclSemanticToken>) {
+        arr.list.forEach { colorValue(it, context, semanticTokens) }
     }
 
-    private fun colorString(string: CommandJsonValue<String>, type: BclSemanticTokenType, semanticTokens: MutableList<BclSemanticToken>) {
-        for (span in string.sourceSpan.exclude(semanticTokens.filter { it.sourceSpan in string.sourceSpan }.map { it.sourceSpan })) {
+    private fun colorString(string: CommandJsonValue<String>, context: ArgumentParseContext,  type: BclSemanticTokenType, semanticTokens: MutableList<BclSemanticToken>) {
+        for (span in string.sourceSpan.exclude(
+            sourceCode = context.reader.sourceCode,
+            exclusions = semanticTokens.filter { it.sourceSpan in string.sourceSpan }.map { it.sourceSpan }
+        )) {
             semanticTokens.add(BclSemanticToken(type, span))
         }
     }
 
-    private fun colorObject(obj: CommandJsonObject, semanticTokens: MutableList<BclSemanticToken>) {
+    private fun colorObject(obj: CommandJsonObject, context: ArgumentParseContext, semanticTokens: MutableList<BclSemanticToken>) {
         obj.entries.forEach { (key, value) ->
-            colorString(key, BclSemanticTokenType.PARAMETER, semanticTokens)
-            colorValue(value, semanticTokens)
+            colorString(key, context, BclSemanticTokenType.PARAMETER, semanticTokens)
+            colorValue(value, context, semanticTokens)
         }
     }
 

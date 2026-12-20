@@ -4,13 +4,17 @@ import io.github.takenoko4096.bcl.ast.BclComment
 import io.github.takenoko4096.bcl.ast.Block
 import io.github.takenoko4096.bcl.brigadier.CommandSender
 import io.github.takenoko4096.bcl.parser.BclSyntaxTreeBuilder
+import io.github.takenoko4096.bcl.parser.SourceRange
 import io.github.takenoko4096.bcl.parser.SyntaxTreeBuildContext
+import io.github.takenoko4096.bcl.parser.SyntaxUnit
+import io.github.takenoko4096.bcl.parser.SyntaxUnitCollector
 import io.github.takenoko4096.bcl.tokenizer.BclTokenizer
 import io.github.takenoko4096.bcl.tokenizer.KeyChar
 import io.github.takenoko4096.bcl.tokenizer.Token
 import io.github.treesitter.jtreesitter.InputEncoding
 import io.github.treesitter.jtreesitter.Language
 import io.github.treesitter.jtreesitter.Parser
+import io.github.treesitter.jtreesitter.Range
 import io.github.treesitter.jtreesitter.Tree
 import io.github.treesitter.jtreesitter.mcflow.TreeSitterMcflow
 import io.github.treesitter.jtreesitter.mcfunction.TreeSitterMcfunction
@@ -29,6 +33,11 @@ class BclIncrementalTextDocumentService(private val server: BedrockCommandLangua
         val tokens: MutableList<Token>,
         val comments: MutableList<BclComment>,
         val block: Block
+    )
+
+    data class AffectedSyntaxUnits(
+        val oldUnits: List<SyntaxUnit>,
+        val newUnits: List<SyntaxUnit>
     )
 
     private val documents = mutableMapOf<String, CommandDocumentState>()
@@ -69,24 +78,120 @@ class BclIncrementalTextDocumentService(private val server: BedrockCommandLangua
         )
     }
 
+    private fun mapNewRangeToOld(range: SourceRange, change: SourceChange): SourceRange {
+        val oldRange = change.oldChangedRange
+        val newRange = change.newChangedRange
+
+        val start = when {
+            range.start <= newRange.start -> range.start
+            range.start >= newRange.endExclusive -> range.start - (newRange.length - oldRange.length)
+            else -> oldRange.start
+        }
+
+        val endExclusive = when {
+            range.endExclusive <= newRange.start -> range.endExclusive
+            range.endExclusive >= newRange.endExclusive -> range.endExclusive - (newRange.length - oldRange.length)
+            else -> oldRange.endExclusive
+        }
+
+        return SourceRange(start, endExclusive)
+    }
+
+    private fun collectAffectedSyntaxUnits(
+        oldTree: Tree,
+        newTree: Tree,
+        structureChangedRanges: List<Range>,
+        change: SourceChange
+    ): AffectedSyntaxUnits {
+        val newStructureRanges = structureChangedRanges.map {
+            SourceRange.from(change.newSourceCode, it)
+        }
+
+        val oldStructureRanges = newStructureRanges.map {
+            mapNewRangeToOld(it, change)
+        }
+
+        val oldRanges = buildList {
+            add(change.oldChangedRange)
+            addAll(oldStructureRanges)
+        }
+
+        val newRanges = buildList {
+            add(change.newChangedRange)
+            addAll(newStructureRanges)
+        }
+
+        val collector = SyntaxUnitCollector(change.oldSourceCode)
+        val oldUnits = collector.collect(oldTree, oldRanges)
+
+        val newCollector = SyntaxUnitCollector(change.newSourceCode)
+        val newUnits = newCollector.collect(newTree, newRanges)
+
+        return AffectedSyntaxUnits(oldUnits, newUnits)
+    }
+
     override fun didChange(params: DidChangeTextDocumentParams) {
         val state = documents[params.textDocument.uri] ?: return
 
+        val oldSourceCode = state.sourceCode
         val oldTree = state.tree
 
-        for (contentChangeEvent in params.contentChanges) {
-            val sourceChange = SourceChange.fromContentChangeEvent(oldSourceCode = state.sourceCode, contentChangeEvent)
-            oldTree.edit(sourceChange.toInputEdit())
+        // 元の Tree を残して編集用のコピーを作る
+        val editedTree = oldTree.clone()
+        var newTree: Tree? = null
 
-            state.sourceCode = sourceChange.newSourceCode
+        try {
+            var newSourceCode = oldSourceCode
+
+            for (event in params.contentChanges) {
+                val sourceChange = SourceChange.fromContentChangeEvent(oldSourceCode = newSourceCode, event)
+
+                editedTree.edit(sourceChange.toInputEdit())
+                newSourceCode = sourceChange.newSourceCode
+            }
+
+            // 最終的な旧・新ソース間の変更範囲を取得する
+            val combinedChange = SourceChange.between(oldSourceCode, newSourceCode)
+
+            if (combinedChange.oldChangedRange.isEmpty && combinedChange.newChangedRange.isEmpty) {
+                editedTree.close()
+                return
+            }
+
+            newTree = state.parser.parse(
+                newSourceCode,
+                InputEncoding.UTF_8,
+                editedTree
+            ).orElseThrow()
+
+            val structureChangedRanges = editedTree.getChangedRanges(newTree!!)
+
+            val affectedUnits = collectAffectedSyntaxUnits(
+                oldTree = oldTree,
+                newTree = newTree,
+                structureChangedRanges = structureChangedRanges,
+                change = combinedChange
+            )
+
+            // この段階では解析単位の収集まで。
+            // tokens / comments / block の更新は次の段階で行う。
+
+            state.sourceCode = newSourceCode
+            state.tree = newTree
+
+            oldTree.close()
+            editedTree.close()
+
+            // ここでは affectedUnits をログ出力などで確認できる。
+            // 次の段階で部分 AST 再構築に使用する。
         }
+        catch (exception: Exception) {
+            editedTree.close()
+            newTree?.close()
 
-        val newTree = state.parser.parse(state.sourceCode, InputEncoding.UTF_8, oldTree).orElseThrow()
-
-        val structureChangedRanges = oldTree.getChangedRanges(newTree)
-
-        oldTree.close()
-        state.tree = newTree
+            // state は変更していないので旧状態を維持できる
+            throw exception
+        }
     }
 
     override fun didClose(params: DidCloseTextDocumentParams) {
