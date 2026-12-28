@@ -147,6 +147,4 @@ fun main() {
             give @s apple
         """.trimIndent()
     ).orElseThrow().rootNode)
-
-    println(tree.rootNode)
 }

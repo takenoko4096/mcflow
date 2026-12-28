@@ -84,8 +84,11 @@ class BclSyntaxTreeBuilder(
             "command_line" -> {
                 nodes.add(command(context, node, vanillaCommandDispatcher))
 
-                // command_line の children になれるのは文法規則上 comment_command だけ
                 for (child in node.children) {
+                    if (child.type != "comment_command") {
+                        continue
+                    }
+
                     if (child.isError) {
                         analyze(context, child).run {
                             nodes.addAll(this.nodes)
@@ -121,12 +124,25 @@ class BclSyntaxTreeBuilder(
         val sourceSpan = context.toSourceSpan(node.range)
         val indexRange = context.toTokenIndexRange(sourceSpan)
 
+        /*val sb = StringBuilder(node.text)
+        for (child in node.children) {
+            if (child.isExtra) {
+                sb.removeRange(child.range.startByte, child.range.endByte)
+            }
+        }
+
+        val sourceCode = sb.toString()*/
+
         val reader = CommandLineReader.from(
             context.sourceCode,
             tokens = context.tokens.subList(indexRange.start, indexRange.endExclusive),
             sourceSpan,
             overSourcePosition = SourcePosition.from(context.sourceCode, node.range.endPoint),
             sender
+        )
+
+        System.err.println(
+            "node.range = ${node.range}, tokens=${context.tokens.subList(indexRange.start, indexRange.endExclusive).map { it.value }}"
         )
 
         return try {

@@ -153,7 +153,7 @@
         "package": "vsce package -o ./out/"
     },
     "dependencies": {
-        "vscode-languageclient": "^9.0.0"
+        "vscode-languageclient": "^12.0.0"
     },
     "devDependencies": {
         "@types/vscode": "^1.90.0",

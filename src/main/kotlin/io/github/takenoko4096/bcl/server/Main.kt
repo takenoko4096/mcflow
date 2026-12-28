@@ -6,6 +6,8 @@ import java.io.PrintStream
 fun main() {
     System.setErr(PrintStream(System.err, true, Charsets.UTF_8))
 
+    System.loadLibrary("tree-sitter")
+
     val server = BedrockCommandLanguageServer()
 
     val launcher = LSPLauncher.createServerLauncher(

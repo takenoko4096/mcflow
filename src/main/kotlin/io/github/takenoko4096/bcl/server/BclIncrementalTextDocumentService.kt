@@ -4,6 +4,7 @@ import io.github.takenoko4096.bcl.ast.BclComment
 import io.github.takenoko4096.bcl.ast.Block
 import io.github.takenoko4096.bcl.brigadier.CommandSender
 import io.github.takenoko4096.bcl.parser.BclSyntaxTreeBuilder
+import io.github.takenoko4096.bcl.parser.BclSyntaxTreeBuilder.TreeSitterNode
 import io.github.takenoko4096.bcl.parser.SourceRange
 import io.github.takenoko4096.bcl.parser.SyntaxTreeBuildContext
 import io.github.takenoko4096.bcl.parser.SyntaxUnit
@@ -23,6 +24,7 @@ import org.eclipse.lsp4j.DidCloseTextDocumentParams
 import org.eclipse.lsp4j.DidOpenTextDocumentParams
 import org.eclipse.lsp4j.DidSaveTextDocumentParams
 import org.eclipse.lsp4j.services.TextDocumentService
+import java.io.PrintStream
 
 class BclIncrementalTextDocumentService(private val server: BedrockCommandLanguageServer) : TextDocumentService {
     data class CommandDocumentState(
@@ -30,9 +32,9 @@ class BclIncrementalTextDocumentService(private val server: BedrockCommandLangua
         val parser: Parser,
         var sourceCode: String,
         var tree: Tree,
-        val tokens: MutableList<Token>,
-        val comments: MutableList<BclComment>,
-        val block: Block
+        var tokens: List<Token>,
+        var comments: List<BclComment>,
+        var block: Block
     )
 
     data class AffectedSyntaxUnits(
@@ -53,6 +55,7 @@ class BclIncrementalTextDocumentService(private val server: BedrockCommandLangua
             .replace(KeyChar.MAC_LINE_SEPARATOR, KeyChar.LINEBREAK)
 
         val tree = treeSitterParser.parse(sourceCode).orElseThrow()
+        tree.rootNode.println(System.err)
 
         val tokenizer = BclTokenizer(sourceCode, sender, interpretComments = true)
         val tokenizationResult = tokenizer.tokenize()
@@ -63,9 +66,10 @@ class BclIncrementalTextDocumentService(private val server: BedrockCommandLangua
             commentCommandDispatcher = server.commentCommandDispatcher
         )
 
-        val tokens = tokenizationResult.tokens.toMutableList()
+        val tokens = tokenizationResult.tokens.toList()
 
         val block = builder.build(context = SyntaxTreeBuildContext(sourceCode, tokens), tree)
+        System.err.println(block.nodes)
 
         documents[textDocument.uri] = CommandDocumentState(
             sender,
@@ -73,7 +77,7 @@ class BclIncrementalTextDocumentService(private val server: BedrockCommandLangua
             sourceCode,
             tree,
             tokens,
-            comments = tokenizationResult.comments.toMutableList(),
+            comments = tokenizationResult.comments.toList(),
             block
         )
     }
@@ -97,12 +101,7 @@ class BclIncrementalTextDocumentService(private val server: BedrockCommandLangua
         return SourceRange(start, endExclusive)
     }
 
-    private fun collectAffectedSyntaxUnits(
-        oldTree: Tree,
-        newTree: Tree,
-        structureChangedRanges: List<Range>,
-        change: SourceChange
-    ): AffectedSyntaxUnits {
+    private fun collectAffectedSyntaxUnits(oldTree: Tree, newTree: Tree, structureChangedRanges: List<Range>, change: SourceChange): AffectedSyntaxUnits {
         val newStructureRanges = structureChangedRanges.map {
             SourceRange.from(change.newSourceCode, it)
         }
@@ -143,6 +142,7 @@ class BclIncrementalTextDocumentService(private val server: BedrockCommandLangua
         try {
             var newSourceCode = oldSourceCode
 
+            // 新しいソースコードをつくる
             for (event in params.contentChanges) {
                 val sourceChange = SourceChange.fromContentChangeEvent(oldSourceCode = newSourceCode, event)
 
@@ -158,12 +158,14 @@ class BclIncrementalTextDocumentService(private val server: BedrockCommandLangua
                 return
             }
 
+            // 新しい tree をつくる
             newTree = state.parser.parse(
                 newSourceCode,
                 InputEncoding.UTF_8,
                 editedTree
             ).orElseThrow()
 
+            // tree の差分
             val structureChangedRanges = editedTree.getChangedRanges(newTree!!)
 
             val affectedUnits = collectAffectedSyntaxUnits(
@@ -173,17 +175,45 @@ class BclIncrementalTextDocumentService(private val server: BedrockCommandLangua
                 change = combinedChange
             )
 
-            // この段階では解析単位の収集まで。
-            // tokens / comments / block の更新は次の段階で行う。
+            val tokenizationResult = BclTokenizer(
+                sourceCode = newSourceCode,
+                sender = state.sender,
+                interpretComments = true
+            ).tokenize()
 
+            val newTokens = tokenizationResult.tokens.toList()
+            val newComments = tokenizationResult.comments.toList()
+
+            // 新しいトークンを使って AST 全体を再構築
+            val context = SyntaxTreeBuildContext(
+                newSourceCode,
+                newTokens
+            )
+
+            val builder = BclSyntaxTreeBuilder(
+                state.sender,
+                server.dispatcher,
+                server.commentCommandDispatcher
+            )
+
+            val newBlock = builder.build(context, newTree)
+
+            // 編集用 Tree はもう不要
+            editedTree.close()
+
+            // ここから新しい状態に切り替える
             state.sourceCode = newSourceCode
             state.tree = newTree
+            state.tokens = newTokens
+            state.comments = newComments
+            state.block = newBlock
 
             oldTree.close()
-            editedTree.close()
 
             // ここでは affectedUnits をログ出力などで確認できる。
             // 次の段階で部分 AST 再構築に使用する。
+            newTree.rootNode.println(System.err)
+            System.err.println(affectedUnits)
         }
         catch (exception: Exception) {
             editedTree.close()

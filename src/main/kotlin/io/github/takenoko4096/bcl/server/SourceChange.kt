@@ -76,6 +76,7 @@ data class SourceChange(
             }
 
             // suffix 側もサロゲートペアの途中にならないようにする
+            // TODO oldSourceCode[oldEnd - 1] <- string index out of bounds /+=
             if (oldEnd < oldSourceCode.length && Character.isHighSurrogate(oldSourceCode[oldEnd - 1])) {
                 oldEnd++
                 newEnd++
