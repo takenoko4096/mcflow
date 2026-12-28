@@ -84,26 +84,21 @@ class BclSyntaxTreeBuilder(
             "command_line" -> {
                 nodes.add(command(context, node, vanillaCommandDispatcher))
 
+                // 子の comment_command を並列化する
                 for (child in node.children) {
-                    if (child.type != "comment_command") {
-                        continue
-                    }
+                    if (child.type != "comment_command") continue
 
-                    if (child.isError) {
-                        analyze(context, child).run {
-                            nodes.addAll(this.nodes)
-                            diagnostics.addAll(this.diagnostics)
-                        }
-                        // あえて continue はしない
-                    }
-
-                    nodes.add(command(context, child, commentCommandDispatcher))
+                    val analysis = analyze(context, child)
+                    nodes.addAll(analysis.nodes)
+                    diagnostics.addAll(analysis.diagnostics)
                 }
             }
             "comment_command" -> {
                 nodes.add(command(context, node, commentCommandDispatcher))
             }
-            // "statement" -> {}
+            "statement" -> {
+                // not implemented
+            }
             "block" -> {
                 nodes.add(block(context, node))
             }
@@ -124,31 +119,18 @@ class BclSyntaxTreeBuilder(
         val sourceSpan = context.toSourceSpan(node.range)
         val indexRange = context.toTokenIndexRange(sourceSpan)
 
-        /*val sb = StringBuilder(node.text)
-        for (child in node.children) {
-            if (child.isExtra) {
-                sb.removeRange(child.range.startByte, child.range.endByte)
-            }
-        }
-
-        val sourceCode = sb.toString()*/
-
         val reader = CommandLineReader.from(
-            context.sourceCode,
+            sourceCode = context.sourceCode,
             tokens = context.tokens.subList(indexRange.start, indexRange.endExclusive),
             sourceSpan,
             overSourcePosition = SourcePosition.from(context.sourceCode, node.range.endPoint),
             sender
         )
 
-        System.err.println(
-            "node.range = ${node.range}, tokens=${context.tokens.subList(indexRange.start, indexRange.endExclusive).map { it.value }}"
-        )
-
         return try {
             dispatcher.parse(reader, sender)
         }
-        catch (_: Exception) {
+        catch (_: BclParseException) {
             CommandLineParseResult.error(sender, reader, dispatcher)
         }
     }

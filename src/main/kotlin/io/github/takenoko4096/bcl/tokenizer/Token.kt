@@ -16,13 +16,17 @@ open class Token(
     }
 
     override fun toString(): String {
-        return "(${type.name}) [[ $value ]]"
+        return "Token(${type.name}, << $value >>)"
     }
 
-    class Invalid(type: TokenType, val message: String, sourceSpan: SourceSpan) : Token(type, message, sourceSpan) {
+    class Invalid(
+        type: TokenType,
+        val message: String,
+        sourceSpan: SourceSpan
+    ) : Token(type, message, sourceSpan) {
 
         override fun toString(): String {
-            return message
+            return "InvalidToken(${type.name}, << $message >>)"
         }
     }
 }

@@ -13,13 +13,13 @@ import org.eclipse.lsp4j.services.WorkspaceService
 import java.util.concurrent.CompletableFuture
 
 class BedrockCommandLanguageServer : LanguageServer, LanguageClientAware {
-    private val textDocumentService = BclIncrementalTextDocumentService(this) // BclTextDocumentService(this)
+    private val textDocumentService = BclTextDocumentService(this)
 
     private val workspaceService = BclWorkspaceService(this)
 
     lateinit var client: LanguageClient
 
-    val dispatcher = CommandDispatcher("root").apply {
+    val vanillaCommandDispatcher = CommandDispatcher("root").apply {
         Commands.getAllVanillaCommandBuilders().forEach(::register)
     }
 

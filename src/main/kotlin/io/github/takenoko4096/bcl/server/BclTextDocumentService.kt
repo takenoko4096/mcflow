@@ -46,7 +46,7 @@ class BclTextDocumentService(private val server: BedrockCommandLanguageServer) :
             tokenizationResult.tokens,
             sourceSpan = SourceSpan.toSourceSpan(sourceCode, sourceCode.indices),
             overSourcePosition = SourcePosition.toSourcePosition(sourceCode, sourceCode.length)!!,
-            server.dispatcher,
+            server.vanillaCommandDispatcher,
             server.commentCommandDispatcher,
             sender
         )

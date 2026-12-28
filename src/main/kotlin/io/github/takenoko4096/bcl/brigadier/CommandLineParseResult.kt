@@ -21,7 +21,7 @@ sealed class CommandLineParseResult(
     val arguments: List<Pair<ArgumentCommandNode<*>, ArgumentParseResult<*>>>,
     val completionCandidates: List<CompletionCandidate>,
     diagnostics: List<BclDiagnostic>,
-    sourceSpan: SourceSpan, // = end は usedCommandLineReader.sourceSpan.end でいい start はだめかも 先頭の / とかは of() したら消えるから別にいいのか？
+    sourceSpan: SourceSpan,
     val reader: CommandLineReader,
     val semanticTokens: List<BclSemanticToken>
 ) : Node(sourceSpan, diagnostics) {
@@ -97,6 +97,9 @@ sealed class CommandLineParseResult(
     abstract override fun toString(): String
 
     companion object {
+        /**
+         * CommandDispatcher にバグが出ない限りはそうそう呼ばれない関数
+         */
         fun error(sender: CommandSender, reader: CommandLineReader, dispatcher: CommandDispatcher) = Failure(
             command = null,
             sender,

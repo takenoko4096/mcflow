@@ -26,7 +26,7 @@ data class SourceSpan(
 
     operator fun contains(other: SourceSpan) = startIndex <= other.startIndex && endIndexExclusive >= other.endIndexExclusive
 
-    fun contains(position: SourcePosition) = position.index in startIndex until endIndexExclusive
+    operator fun contains(position: SourcePosition) = position.index in startIndex until endIndexExclusive
 
     /**
      * 既存 API。

@@ -91,7 +91,7 @@ data class SourceChange(
             )
         }
 
-        fun fromContentChangeEvent(oldSourceCode: String, event: TextDocumentContentChangeEvent): SourceChange {
+        fun fromContentChangeEvent(oldSourceCode: String, normalizeLineBreakCode: Boolean, event: TextDocumentContentChangeEvent): SourceChange {
             val range = event.range
 
             val startIndex: Int
@@ -106,9 +106,14 @@ data class SourceChange(
                 oldEndExclusiveIndex = SourcePosition.from(oldSourceCode, position = range.end).index
             }
 
-            val insertedText = event.text
-                .replace(KeyChar.WINDOWS_LINE_SEPARATOR_SEQUENCE, KeyChar.LINEBREAK.toString())
-                .replace(KeyChar.MAC_LINE_SEPARATOR, KeyChar.LINEBREAK)
+            val insertedText = if (normalizeLineBreakCode) {
+                event.text
+                    .replace(KeyChar.WINDOWS_LINE_SEPARATOR_SEQUENCE, KeyChar.LINEBREAK.toString())
+                    .replace(KeyChar.MAC_LINE_SEPARATOR, KeyChar.LINEBREAK)
+            }
+            else {
+                event.text
+            }
 
             val newSourceCode = buildString {
                 append(oldSourceCode.substring(0, startIndex))

@@ -1,17 +1,13 @@
 package io.github.takenoko4096.bcl.server
 
-import io.github.takenoko4096.bcl.ast.BclComment
-import io.github.takenoko4096.bcl.ast.Block
 import io.github.takenoko4096.bcl.brigadier.CommandSender
 import io.github.takenoko4096.bcl.parser.BclSyntaxTreeBuilder
-import io.github.takenoko4096.bcl.parser.BclSyntaxTreeBuilder.TreeSitterNode
 import io.github.takenoko4096.bcl.parser.SourceRange
 import io.github.takenoko4096.bcl.parser.SyntaxTreeBuildContext
 import io.github.takenoko4096.bcl.parser.SyntaxUnit
 import io.github.takenoko4096.bcl.parser.SyntaxUnitCollector
 import io.github.takenoko4096.bcl.tokenizer.BclTokenizer
 import io.github.takenoko4096.bcl.tokenizer.KeyChar
-import io.github.takenoko4096.bcl.tokenizer.Token
 import io.github.treesitter.jtreesitter.InputEncoding
 import io.github.treesitter.jtreesitter.Language
 import io.github.treesitter.jtreesitter.Parser
@@ -24,18 +20,8 @@ import org.eclipse.lsp4j.DidCloseTextDocumentParams
 import org.eclipse.lsp4j.DidOpenTextDocumentParams
 import org.eclipse.lsp4j.DidSaveTextDocumentParams
 import org.eclipse.lsp4j.services.TextDocumentService
-import java.io.PrintStream
-
+/*
 class BclIncrementalTextDocumentService(private val server: BedrockCommandLanguageServer) : TextDocumentService {
-    data class CommandDocumentState(
-        val sender: CommandSender,
-        val parser: Parser,
-        var sourceCode: String,
-        var tree: Tree,
-        var tokens: List<Token>,
-        var comments: List<BclComment>,
-        var block: Block
-    )
 
     data class AffectedSyntaxUnits(
         val oldUnits: List<SyntaxUnit>,
@@ -144,7 +130,7 @@ class BclIncrementalTextDocumentService(private val server: BedrockCommandLangua
 
             // 新しいソースコードをつくる
             for (event in params.contentChanges) {
-                val sourceChange = SourceChange.fromContentChangeEvent(oldSourceCode = newSourceCode, event)
+                val sourceChange = SourceChange.fromContentChangeEvent(oldSourceCode = newSourceCode, normalize = true, event)
 
                 editedTree.edit(sourceChange.toInputEdit())
                 newSourceCode = sourceChange.newSourceCode
@@ -240,3 +226,4 @@ class BclIncrementalTextDocumentService(private val server: BedrockCommandLangua
         val MCFLOW_LANGUAGE = Language(TreeSitterMcflow.mcflow())
     }
 }
+*/
