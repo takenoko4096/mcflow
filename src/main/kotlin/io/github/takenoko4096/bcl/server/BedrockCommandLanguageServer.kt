@@ -13,7 +13,7 @@ import org.eclipse.lsp4j.services.WorkspaceService
 import java.util.concurrent.CompletableFuture
 
 class BedrockCommandLanguageServer : LanguageServer, LanguageClientAware {
-    private val textDocumentService = BclTextDocumentService(this)
+    private val textDocumentService = McflowTextDocumentService(this) // BclTextDocumentService(this)
 
     private val workspaceService = BclWorkspaceService(this)
 
@@ -34,7 +34,7 @@ class BedrockCommandLanguageServer : LanguageServer, LanguageClientAware {
     private fun getServerCapabilities(): ServerCapabilities {
         val capabilities = ServerCapabilities()
         capabilities.textDocumentSync = Either.forLeft(TextDocumentSyncKind.Incremental)
-        /*capabilities.inlayHintProvider = Either.forLeft(true)
+        capabilities.inlayHintProvider = Either.forLeft(true)
         capabilities.semanticTokensProvider = SemanticTokensWithRegistrationOptions(
             SemanticTokensLegend(
                 BclSemanticTokenType.entries.map { it.getString() },
@@ -44,7 +44,7 @@ class BedrockCommandLanguageServer : LanguageServer, LanguageClientAware {
         capabilities.completionProvider = CompletionOptions().apply {
             triggerCharacters = TRIGGER_CHARACTERS
         }
-        capabilities.signatureHelpProvider = SignatureHelpOptions(TRIGGER_CHARACTERS)*/
+        capabilities.signatureHelpProvider = SignatureHelpOptions(TRIGGER_CHARACTERS)
         // capabilities.hoverProvider = Either.forLeft(true)
 
         return capabilities

@@ -16,6 +16,7 @@ import io.github.takenoko4096.bcl.brigadier.value.json.value.CommandJsonValue
 import io.github.takenoko4096.bcl.brigadier.value.misc.TimeDuration
 import io.github.takenoko4096.bcl.brigadier.value.misc.TimeUnit
 import io.github.takenoko4096.bcl.parser.Keyword
+import io.github.takenoko4096.bcl.parser.SourceRange
 import io.github.takenoko4096.bcl.server.BclSemanticToken
 import io.github.takenoko4096.bcl.server.BclSemanticTokenType
 import io.github.takenoko4096.bcl.tokenizer.`!is`
@@ -29,7 +30,7 @@ import io.github.takenoko4096.bcl.tokenizer.TokenType
 open class TokenSeqReader(
     val sourceCode: String,
     val tokens: List<Token>,
-    open val sourceSpan: SourceSpan?,
+    open val sourceSpan: SourceSpan,
     val overSourcePosition: SourcePosition,
     val exceptionConstructor: ExceptionConstructor
 ) {
@@ -80,7 +81,10 @@ open class TokenSeqReader(
         return tokens.getOrNull(cursor + offset)
     }
 
-    @Deprecated("想定と異なるトークンを返す可能性があり危険です")
+    @Deprecated(
+        message = "想定と異なるトークンを返す可能性があり危険です",
+        replaceWith = ReplaceWith("peek(offset)")
+    )
     fun peekSafely(offset: Int): Token {
         return if (cursor + offset < 0) {
             tokens.first()
@@ -319,6 +323,10 @@ open class TokenSeqReader(
         return peek(-1)!!.sourceSpan.end
     }
 
+    fun getPreviousTokenEndPositionOrNull(): SourcePosition? {
+        return peek(-1)?.sourceSpan?.end
+    }
+
     fun getOverNextSourceSpan(): SourceSpan {
         return overSourcePosition..overSourcePosition
     }
@@ -533,11 +541,6 @@ open class TokenSeqReader(
 
     fun exception(sourceSpan: SourceSpan, message: String, cause: Throwable? = null, unfatalizable: Boolean = false): BclTokenSeqReadException {
         return exceptionConstructor(message, sourceCode, sourceSpan, cause, unfatalizable)
-    }
-
-    @Deprecated(message = "Please pass a source span instead of source position to the first argument.")
-    fun exception(start: SourcePosition, message: String, cause: Throwable? = null, unfatalizable: Boolean = false): BclTokenSeqReadException {
-        return exceptionConstructor(message, sourceCode, start..getPreviousTokenEndPosition(), cause, unfatalizable)
     }
 
     fun diagnostic(sourceSpan: SourceSpan, message: String, severity: BclSeverity = BclSeverity.ERROR): BclDiagnostic {
@@ -947,7 +950,8 @@ open class TokenSeqReader(
             cursor = tokens.size
         }
 
-        val end = getPreviousTokenEndPosition()
+        // TODO avoiding NPE
+        val end = peekSafely(-1).sourceSpan.end
 
         val invalids = tokens.filter { it.sourceSpan.start.index >= startIndex && it.sourceSpan.end.index <= index }.filterIsInstance<Token.Invalid>()
         val invalid = invalids.firstOrNull()

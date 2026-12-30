@@ -3,11 +3,8 @@ package io.github.takenoko4096.bcl.tokenizer
 import io.github.treesitter.jtreesitter.Point
 import org.eclipse.lsp4j.Position
 
-data class SourcePosition(
-    val line: Int,
-    val column: Int,
-    val index: Int,
-) {
+// line, column, index starts with 0, index: index of kotlin.String
+data class SourcePosition(val line: Int, val column: Int, val index: Int,) {
     operator fun rangeTo(end: SourcePosition) = SourceSpan(this, end)
 
     /**
@@ -33,14 +30,14 @@ data class SourcePosition(
 
     fun toLsp4jPosition() = Position(line, column)
 
-    /**
-     * Tree-sitter の Point.column は UTF-8 バイト単位。
-     * そのため sourceCode を必要とする。
-     */
     fun toTreeSitterPoint(sourceCode: String): Point {
         require(index in 0..sourceCode.length)
 
-        val lineStart = sourceCode.lastIndexOf('\n', (index - 1).coerceAtLeast(0))
+        val lineStart = sourceCode
+            .lastIndexOf(
+                KeyChar.LINEBREAK,
+                (index - 1).coerceAtLeast(0)
+            )
             .let { if (index == 0 || it < 0) 0 else it + 1 }
 
         val byteColumn = sourceCode

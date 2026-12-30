@@ -1,14 +1,11 @@
 package io.github.takenoko4096.bcl.tokenizer
 
+import io.github.takenoko4096.bcl.parser.SourceRange
 import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.Range
-import java.util.Objects
 
 // end inclusive
-data class SourceSpan(
-    val start: SourcePosition,
-    val end: SourcePosition,
-) {
+data class SourceSpan(val start: SourcePosition, val end: SourcePosition) {
     init {
         require(end.index >= start.index) {
             "Invalid source span: $start..$end"
@@ -199,10 +196,36 @@ data class SourceSpan(
             require(range.first >= 0)
             require(range.last < sourceCode.length)
 
-            val start = SourcePosition.toSourcePosition(sourceCode, range.first,)!!
-            val end = SourcePosition.toSourcePosition(sourceCode, range.last,)!!
+            val start = SourcePosition.toSourcePosition(sourceCode, range.first)!!
+            val end = SourcePosition.toSourcePosition(sourceCode, range.last)!!
 
             return SourceSpan(start, end)
+        }
+
+        fun toSourceSpanOrNull(sourceCode: String, range: IntRange): SourceSpan? {
+            require(!range.isEmpty())
+            require(range.first >= 0)
+            require(range.last < sourceCode.length)
+
+            val start = SourcePosition.toSourcePosition(sourceCode, range.first)
+            val end = SourcePosition.toSourcePosition(sourceCode, range.last)
+
+            if (start == null || end == null) {
+                return null
+            }
+
+            if (start.index > end.index) {
+                return null
+            }
+
+            return SourceSpan(start, end)
+        }
+
+        fun toLsp4jRange(start: SourcePosition, endExclusive: SourcePosition): Range {
+            return Range(
+                start.toLsp4jPosition(),
+                endExclusive.toLsp4jPosition(),
+            )
         }
     }
 }

@@ -39,7 +39,7 @@ import io.github.takenoko4096.bcl.tokenizer.TokenType
 class BclParser(
     sourceCode: String,
     tokens: List<Token>,
-    sourceSpan: SourceSpan?,
+    sourceSpan: SourceSpan,
     overSourcePosition: SourcePosition,
     private val dispatcher: CommandDispatcher,
     private val commentCommandDispatcher: CommandDispatcher,

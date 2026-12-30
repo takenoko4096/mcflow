@@ -17,22 +17,12 @@ data class SourceRange(val start: Int, val endExclusive: Int) {
     val length: Int
         get() = endExclusive - start
 
-    /**
-     * 通常の半開区間としての交差判定。
-     * 空範囲は交差しない。
-     */
     fun intersects(other: SourceRange): Boolean =
         !isEmpty &&
         !other.isEmpty &&
         start < other.endExclusive &&
         other.start < endExclusive
 
-    /**
-     * 解析単位の収集用。
-     *
-     * 変更範囲が空の場合は、その位置を含む解析単位を取得する。
-     * 非空の場合も境界で接する解析単位を含める。
-     */
     fun touches(other: SourceRange): Boolean =
         if (isEmpty) {
             start >= other.start && start <= other.endExclusive

@@ -185,7 +185,7 @@ class CommandDispatcher(
                     best.state.arguments,
                     completionCandidates,
                     best.diagnostics,
-                    start..furthestReader.getPreviousTokenEndPosition(),
+                    start..furthestReader.peekSafely(-1).sourceSpan.end,
                     reader,
                     semanticTokens
                 )
