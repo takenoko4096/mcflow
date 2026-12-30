@@ -5,7 +5,7 @@ import io.github.treesitter.jtreesitter.Tree
 class SyntaxUnitCollector(private val sourceCode: String) {
     private typealias TreeSitterNode = io.github.treesitter.jtreesitter.Node
 
-    private fun visit(result: MutableList<SyntaxUnit>, node: TreeSitterNode, changedRanges: List<SourceRange>) {
+    private fun visit(result: MutableList<SyntaxUnit>, node: TreeSitterNode, changedRanges: List<SourceIndexRange>) {
         val type = node.type
 
         val isCommandLine = type == "command_line"
@@ -15,12 +15,12 @@ class SyntaxUnitCollector(private val sourceCode: String) {
         val isTopLevelCommentCommand = type == "comment_command" && node.parent.orElse(null)?.type != "command_line"
 
         if (isCommandLine || isTopLevelCommentCommand) {
-            val sourceRange = SourceRange.from(sourceCode, node.range)
+            val sourceIndexRange = SourceIndexRange.from(sourceCode, node.range)
 
-            if (changedRanges.any { it.touches(sourceRange) }) {
+            if (changedRanges.any { it.touches(sourceIndexRange) }) {
                 result.add(SyntaxUnit(
                     type,
-                    sourceRange,
+                    sourceIndexRange,
                     startByte = node.startByte,
                     endByte = node.endByte
                 ))
@@ -36,7 +36,7 @@ class SyntaxUnitCollector(private val sourceCode: String) {
         }
     }
 
-    fun collect(tree: Tree, changedRanges: List<SourceRange>): List<SyntaxUnit> {
+    fun collect(tree: Tree, changedRanges: List<SourceIndexRange>): List<SyntaxUnit> {
         if (changedRanges.isEmpty()) return emptyList()
 
         val result = mutableListOf<SyntaxUnit>()
@@ -47,7 +47,7 @@ class SyntaxUnitCollector(private val sourceCode: String) {
                 Triple(it.type, it.startByte, it.endByte)
             }
             .sortedBy {
-                it.sourceRange.start
+                it.sourceIndexRange.start
             }
     }
 }

@@ -1,6 +1,5 @@
 package io.github.takenoko4096.bcl.tokenizer
 
-import io.github.takenoko4096.bcl.parser.SourceRange
 import org.eclipse.lsp4j.Position
 import org.eclipse.lsp4j.Range
 
@@ -188,6 +187,27 @@ data class SourceSpan(val start: SourcePosition, val end: SourcePosition) {
         if (from >= toExclusive) return ""
 
         return sourceCode.substring(from, toExclusive)
+    }
+
+    fun toTokenIndexRange(tokens: List<Token>): OpenEndRange<Int> {
+        var start = tokens.indexOfFirst { it.sourceSpan.start.index >= start.index }
+
+        if (start == -1) {
+            start = tokens.lastIndex
+        }
+
+        var endExclusive = tokens.indexOfFirst { it.sourceSpan.end.index > end.index }
+
+        if (endExclusive == -1) {
+            endExclusive = tokens.size
+        }
+
+        return start..<endExclusive
+    }
+
+    fun toSourceRange(sourceCode: String): SourceRange {
+        val endExclusive = SourcePosition.toSourcePosition(sourceCode, end.index + 1)!!
+        return SourceRange(start, endExclusive)
     }
 
     companion object {

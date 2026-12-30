@@ -118,11 +118,11 @@ class BclDocumentSemanticAnalyzer(
 
     private fun command(context: BclDocumentSemanticAnalyzationContext, node: TreeSitterNode, dispatcher: CommandDispatcher): CommandAnalysis {
         val sourceSpan = context.toSourceSpan(node.range)
-        val indexRange = context.toTokenIndexRange(sourceSpan)
+        val indexRange = sourceSpan.toTokenIndexRange(context.tokens)
 
         val reader = CommandLineReader.from(
-            sourceCode = context.sourceCode,
-            tokens = context.tokens.subList(indexRange.start, indexRange.endExclusive),
+            fullSourceCode = context.sourceCode,
+            subTokens = context.tokens.subList(indexRange.start, indexRange.endExclusive),
             sourceSpan,
             overSourcePosition = SourcePosition.from(context.sourceCode, node.range.endPoint),
             sender

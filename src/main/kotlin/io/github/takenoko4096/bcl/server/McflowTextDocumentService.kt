@@ -2,7 +2,6 @@ package io.github.takenoko4096.bcl.server
 
 import io.github.takenoko4096.bcl.analyze.BclDocumentSemanticAnalyzationContext
 import io.github.takenoko4096.bcl.analyze.BclDocumentSemanticAnalyzer
-import io.github.takenoko4096.bcl.analyze.NodeView
 import io.github.takenoko4096.bcl.brigadier.CommandSender
 import io.github.takenoko4096.bcl.brigadier.dispatcher.RoutePotential
 import io.github.takenoko4096.bcl.brigadier.node.ArgumentCommandNode
@@ -10,12 +9,12 @@ import io.github.takenoko4096.bcl.brigadier.node.Command
 import io.github.takenoko4096.bcl.brigadier.node.LiteralCommandNode
 import io.github.takenoko4096.bcl.completer.BclArgumentCompletionException
 import io.github.takenoko4096.bcl.completer.BclCompletionContext
+import io.github.takenoko4096.bcl.reader.CommandLineReader
 import io.github.takenoko4096.bcl.tokenizer.BclTokenizer
 import io.github.takenoko4096.bcl.tokenizer.KeyChar
 import io.github.takenoko4096.bcl.tokenizer.SourcePosition
 import io.github.treesitter.jtreesitter.InputEncoding
 import io.github.treesitter.jtreesitter.Parser
-import io.github.treesitter.jtreesitter.Point
 import org.eclipse.lsp4j.CompletionItem
 import org.eclipse.lsp4j.CompletionItemKind
 import org.eclipse.lsp4j.CompletionList
@@ -223,9 +222,9 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
             return CompletableFuture.completedFuture(null)
         }
 
-        val sourcePosition = SourcePosition.from(state.sourceCode, params.position)
+        val cursor = SourcePosition.from(state.sourceCode, params.position)
 
-        val commandView = NodeView.command(state, sourcePosition.toTreeSitterPoint(state.sourceCode))
+        val commandView = state.getCommandViewAt(cursor)
             ?: return CompletableFuture.completedFuture(null)
 
         val result = commandView.commandLineParseResult
@@ -234,7 +233,7 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
             return CompletableFuture.completedFuture(null)
         }
 
-        val subReader = commandView.subReaderUntil(sourcePosition.index)
+        val subReader = commandView.subReaderUntil(cursor.index)
 
         val potentials = result.dispatcher.parsePotentials(subReader, state.sender)
         val potential = potentials.maxWith(
@@ -282,40 +281,26 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
         val comments = state.comments
         if (comments.any { it.sourceSpan.contains(params.position) }) return empty
 
-        val sourcePosition = SourcePosition.from(state.sourceCode, params.position)
+        val cursor = SourcePosition.from(state.sourceCode, params.position)
 
-        // region
-        val converted = sourcePosition.toTreeSitterPoint(state.sourceCode)
-        val expected = Point(7, 4)
-
-        System.err.run {
-            println("sourcePosition = $sourcePosition")
-            println("converted = $converted")
-            println("expected = $expected")
-            println("equal = ${converted == expected}")
-            println("row equal = ${converted.row == expected.row}")
-            println("column equal = ${converted.column == expected.column}")
-
-            for (point in listOf(converted, expected)) {
-                val cursor = state.tree.rootNode.walk()
-                val index = cursor.gotoFirstChildForPoint(point)
-
-                println("$point -> $index, ${cursor.currentNode.type}")
-            }
-        }
-        // endregion
-
-        val commandView = NodeView.command(state, sourcePosition.toTreeSitterPoint(state.sourceCode))
+        val commandView = state.getCommandViewAt(cursor)
             ?: run {
+                System.err.println("command view not found")
                 return CompletableFuture.completedFuture(null)
             }
 
         val result = commandView.commandLineParseResult
-        val subSourceCode = commandView.subSourceCodeUntil(sourcePosition.index)
+        val subSourceCode = commandView.subSourceCodeUntil(cursor.index)
+        val subReader = commandView.subReaderUntil(cursor.index)
+        val subResult = result.dispatcher.parse(subReader, state.sender)
+
+        System.err.println("sub source code: $subSourceCode")
+        System.err.println("source span: ${subReader.sourceSpan.getStringFromSourceCode(state.sourceCode)}, sub tokens: ${subReader.tokens}")
+        System.err.println(subResult.completionCandidates)
 
         val items = mutableListOf<CompletionItem>()
 
-        for ((definition, start, inputSourceSpan) in result.completionCandidates) {
+        for ((definition, start, inputSourceSpan) in subResult.completionCandidates) {
             when (definition) {
                 is Command -> {
                     val names = definition.aliases + definition.name
@@ -349,12 +334,8 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
                         ""
                     }
                     else {
-                        try {
-                            inputSourceSpan.getStringFromSourceCode(subSourceCode)
-                        }
-                        catch (_: Exception) {
-                            ""
-                        }
+                        try { inputSourceSpan.getStringFromSourceCode(subSourceCode) }
+                        catch (_: Exception) { "" }
                     }
 
                     val context = BclCompletionContext(
@@ -362,9 +343,9 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
                         start,
                         inputSourceSpan,
                         state.sourceCode,
-                        result.sender,
-                        result.dispatcher,
-                        result.route
+                        subResult.sender,
+                        subResult.dispatcher,
+                        subResult.route
                     )
 
                     val completionItems = try {

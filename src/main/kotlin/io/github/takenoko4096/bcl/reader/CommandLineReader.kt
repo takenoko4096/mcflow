@@ -4,7 +4,9 @@ import io.github.takenoko4096.bcl.brigadier.CommandSender
 import io.github.takenoko4096.bcl.parser.BclParseException
 import io.github.takenoko4096.bcl.server.BclSemanticToken
 import io.github.takenoko4096.bcl.server.BclSemanticTokenType
+import io.github.takenoko4096.bcl.tokenizer.BclTokenizer
 import io.github.takenoko4096.bcl.tokenizer.SourcePosition
+import io.github.takenoko4096.bcl.tokenizer.SourceRange
 import io.github.takenoko4096.bcl.tokenizer.SourceSpan
 import io.github.takenoko4096.bcl.tokenizer.Symbol
 import io.github.takenoko4096.bcl.tokenizer.Token
@@ -34,6 +36,7 @@ class CommandLineReader(
     }
 
     companion object {
+        @Deprecated(message = "Use from() instead.")
         fun of(reader: TokenSeqReader, sender: CommandSender): CommandLineReader {
             val sourceCode = reader.sourceCode
             val preprocessedSemanticTokens = mutableListOf<BclSemanticToken>()
@@ -184,7 +187,15 @@ class CommandLineReader(
             )
         }
 
-        fun from(sourceCode: String, tokens: List<Token>, sourceSpan: SourceSpan, overSourcePosition: SourcePosition, sender: CommandSender): CommandLineReader {
+        fun from(sourceCode: String, sourceRange: SourceRange, sender: CommandSender): CommandLineReader {
+            val subSourceCode = sourceRange.subSourceCode(sourceCode)
+            val tokenizer = BclTokenizer(subSourceCode, sender, interpretComments = true)
+            val subTokens = tokenizer.tokenize().tokens.map { it.addOffset(sourceCode, sourceRange.start.index) }
+            val overSourcePosition = SourcePosition.toSourcePosition(sourceCode, sourceRange.endExclusive.index)!!
+            return from(sourceCode, subTokens, sourceRange.toSourceSpan(sourceCode), overSourcePosition, sender)
+        }
+
+        fun from(fullSourceCode: String, subTokens: List<Token>, sourceSpan: SourceSpan, overSourcePosition: SourcePosition, sender: CommandSender): CommandLineReader {
             val processedTokens = mutableListOf<Token>()
             val semanticTokens = mutableListOf<BclSemanticToken>()
 
@@ -192,23 +203,23 @@ class CommandLineReader(
             var index = 0
 
             // 行頭の / または #/ を除去
-            if (tokens.isNotEmpty()) {
-                if (sender.isMcflow && tokens[0] `is` Symbol.DIVIDE) {
+            if (subTokens.isNotEmpty()) {
+                if (sender.isMcflow && subTokens[0] `is` Symbol.DIVIDE) {
                     semanticTokens.add(
-                        BclSemanticToken(BclSemanticTokenType.SYMBOL, tokens[0].sourceSpan)
+                        BclSemanticToken(BclSemanticTokenType.SYMBOL, subTokens[0].sourceSpan)
                     )
                     index = 1
                 }
                 else if (
-                    tokens.size >= 2 &&
-                    tokens[0] `is` Symbol.HASH &&
-                    tokens[1] `is` Symbol.DIVIDE
+                    subTokens.size >= 2 &&
+                    subTokens[0] `is` Symbol.HASH &&
+                    subTokens[1] `is` Symbol.DIVIDE
                 ) {
                     semanticTokens.add(
-                        BclSemanticToken(BclSemanticTokenType.COMMENT, tokens[0].sourceSpan)
+                        BclSemanticToken(BclSemanticTokenType.COMMENT, subTokens[0].sourceSpan)
                     )
                     semanticTokens.add(
-                        BclSemanticToken(BclSemanticTokenType.COMMENT, tokens[1].sourceSpan)
+                        BclSemanticToken(BclSemanticTokenType.COMMENT, subTokens[1].sourceSpan)
                     )
                     index = 2
                     isCommentCommand = true
@@ -216,14 +227,14 @@ class CommandLineReader(
             }
 
             // エスケープ改行を除去
-            while (index < tokens.size) {
-                val current = tokens[index]
+            while (index < subTokens.size) {
+                val current = subTokens[index]
 
                 if (
                     sender.isMcflow &&
                     current `is` Symbol.ESCAPE &&
-                    index + 1 < tokens.size &&
-                    tokens[index + 1] `is` Symbol.NEWLINE
+                    index + 1 < subTokens.size &&
+                    subTokens[index + 1] `is` Symbol.NEWLINE
                 ) {
                     semanticTokens.add(
                         BclSemanticToken(BclSemanticTokenType.SYMBOL, current.sourceSpan)
@@ -237,7 +248,7 @@ class CommandLineReader(
             }
 
             return CommandLineReader(
-                sourceCode = sourceCode,
+                sourceCode = fullSourceCode,
                 tokens = processedTokens,
                 sourceSpan = sourceSpan,
                 overSourcePosition = overSourcePosition,

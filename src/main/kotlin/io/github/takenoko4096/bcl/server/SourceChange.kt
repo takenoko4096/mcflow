@@ -1,6 +1,6 @@
 package io.github.takenoko4096.bcl.server
 
-import io.github.takenoko4096.bcl.parser.SourceRange
+import io.github.takenoko4096.bcl.parser.SourceIndexRange
 import io.github.takenoko4096.bcl.tokenizer.KeyChar
 import io.github.takenoko4096.bcl.tokenizer.SourcePosition
 import io.github.treesitter.jtreesitter.InputEdit
@@ -14,11 +14,11 @@ data class SourceChange(
     val oldEndExclusiveIndex: Int,
     val newEndExclusiveIndex: Int
 ) {
-    val oldChangedRange: SourceRange
-        get() = SourceRange(startIndex, oldEndExclusiveIndex)
+    val oldChangedRange: SourceIndexRange
+        get() = SourceIndexRange(startIndex, oldEndExclusiveIndex)
 
-    val newChangedRange: SourceRange
-        get() = SourceRange(startIndex, newEndExclusiveIndex)
+    val newChangedRange: SourceIndexRange
+        get() = SourceIndexRange(startIndex, newEndExclusiveIndex)
 
     fun toInputEdit(): InputEdit {
         return InputEdit(

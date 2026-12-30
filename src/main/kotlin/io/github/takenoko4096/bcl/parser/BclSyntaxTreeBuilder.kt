@@ -120,8 +120,8 @@ class BclSyntaxTreeBuilder(
         val indexRange = context.toTokenIndexRange(sourceSpan)
 
         val reader = CommandLineReader.from(
-            sourceCode = context.sourceCode,
-            tokens = context.tokens.subList(indexRange.start, indexRange.endExclusive),
+            fullSourceCode = context.sourceCode,
+            subTokens = context.tokens.subList(indexRange.start, indexRange.endExclusive),
             sourceSpan,
             overSourcePosition = SourcePosition.from(context.sourceCode, node.range.endPoint),
             sender

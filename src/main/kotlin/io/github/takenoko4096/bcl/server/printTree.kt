@@ -6,7 +6,7 @@ import java.io.PrintStream
 fun Node.println(printStream: PrintStream, indent: String = "") {
     printStream.println(
         "$indent${type}" +
-            " [(${range.startPoint.row}, ${range.startPoint.column}), (${range.endPoint.row}, ${range.endPoint.column}])]" +
+            " (${range.startPoint.row}, ${range.startPoint.column}), (${range.endPoint.row}, ${range.endPoint.column})" +
             (if (isNamed) " (named)" else "") +
             (if (isMissing) " (missing)" else "") +
             (if (isError) " (error)" else "")

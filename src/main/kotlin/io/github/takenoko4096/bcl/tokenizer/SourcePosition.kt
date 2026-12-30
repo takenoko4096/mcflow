@@ -4,7 +4,7 @@ import io.github.treesitter.jtreesitter.Point
 import org.eclipse.lsp4j.Position
 
 // line, column, index starts with 0, index: index of kotlin.String
-data class SourcePosition(val line: Int, val column: Int, val index: Int,) {
+data class SourcePosition(val line: Int, val column: Int, val index: Int) {
     operator fun rangeTo(end: SourcePosition) = SourceSpan(this, end)
 
     /**

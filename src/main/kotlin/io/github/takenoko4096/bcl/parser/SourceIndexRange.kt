@@ -2,10 +2,9 @@ package io.github.takenoko4096.bcl.parser
 
 import io.github.takenoko4096.bcl.tokenizer.SourcePosition
 import io.github.takenoko4096.bcl.tokenizer.SourceSpan
-import io.github.treesitter.jtreesitter.Point
 import io.github.treesitter.jtreesitter.Range
 
-data class SourceRange(val start: Int, val endExclusive: Int) {
+data class SourceIndexRange(val start: Int, val endExclusive: Int) {
     init {
         require(start >= 0)
         require(endExclusive >= start)
@@ -17,13 +16,13 @@ data class SourceRange(val start: Int, val endExclusive: Int) {
     val length: Int
         get() = endExclusive - start
 
-    fun intersects(other: SourceRange): Boolean =
+    fun intersects(other: SourceIndexRange): Boolean =
         !isEmpty &&
         !other.isEmpty &&
         start < other.endExclusive &&
         other.start < endExclusive
 
-    fun touches(other: SourceRange): Boolean =
+    fun touches(other: SourceIndexRange): Boolean =
         if (isEmpty) {
             start >= other.start && start <= other.endExclusive
         }
@@ -34,8 +33,8 @@ data class SourceRange(val start: Int, val endExclusive: Int) {
             start <= other.endExclusive && other.start <= endExclusive
         }
 
-    fun merge(other: SourceRange): SourceRange =
-        SourceRange(
+    fun merge(other: SourceIndexRange): SourceIndexRange =
+        SourceIndexRange(
             minOf(start, other.start),
             maxOf(endExclusive, other.endExclusive)
         )
@@ -54,11 +53,11 @@ data class SourceRange(val start: Int, val endExclusive: Int) {
     }
 
     companion object {
-        fun from(sourceCode: String, range: Range): SourceRange {
+        fun from(sourceCode: String, range: Range): SourceIndexRange {
             val start = SourcePosition.from(sourceCode, range.startPoint)
             val end = SourcePosition.from(sourceCode, range.endPoint)
 
-            return SourceRange(start = start.index, endExclusive = end.index)
+            return SourceIndexRange(start = start.index, endExclusive = end.index)
         }
     }
 }

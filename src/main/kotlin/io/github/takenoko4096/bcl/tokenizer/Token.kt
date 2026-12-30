@@ -19,6 +19,13 @@ open class Token(
         return "Token(${type.name}, << $value >>)"
     }
 
+    fun addOffset(sourceCode: String, offset: Int): Token {
+        return Token(type, value, SourceSpan(
+            SourcePosition.toSourcePosition(sourceCode, sourceSpan.start.index + offset)!!,
+            SourcePosition.toSourcePosition(sourceCode, sourceSpan.end.index + offset)!!
+        ))
+    }
+
     class Invalid(
         type: TokenType,
         val message: String,

@@ -1,25 +1,5 @@
 package io.github.takenoko4096.bcl.server
 
-import io.github.takenoko4096.bcl.brigadier.CommandSender
-import io.github.takenoko4096.bcl.parser.BclSyntaxTreeBuilder
-import io.github.takenoko4096.bcl.parser.SourceRange
-import io.github.takenoko4096.bcl.parser.SyntaxTreeBuildContext
-import io.github.takenoko4096.bcl.parser.SyntaxUnit
-import io.github.takenoko4096.bcl.parser.SyntaxUnitCollector
-import io.github.takenoko4096.bcl.tokenizer.BclTokenizer
-import io.github.takenoko4096.bcl.tokenizer.KeyChar
-import io.github.treesitter.jtreesitter.InputEncoding
-import io.github.treesitter.jtreesitter.Language
-import io.github.treesitter.jtreesitter.Parser
-import io.github.treesitter.jtreesitter.Range
-import io.github.treesitter.jtreesitter.Tree
-import io.github.treesitter.jtreesitter.mcflow.TreeSitterMcflow
-import io.github.treesitter.jtreesitter.mcfunction.TreeSitterMcfunction
-import org.eclipse.lsp4j.DidChangeTextDocumentParams
-import org.eclipse.lsp4j.DidCloseTextDocumentParams
-import org.eclipse.lsp4j.DidOpenTextDocumentParams
-import org.eclipse.lsp4j.DidSaveTextDocumentParams
-import org.eclipse.lsp4j.services.TextDocumentService
 /*
 class BclIncrementalTextDocumentService(private val server: BedrockCommandLanguageServer) : TextDocumentService {
 

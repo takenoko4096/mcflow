@@ -26,20 +26,4 @@ data class BclDocumentSemanticAnalyzationContext(val sourceCode: String, val tok
 
         return start..endInclusive
     }
-
-    fun toTokenIndexRange(sourceSpan: SourceSpan): OpenEndRange<Int> {
-        var start = tokens.indexOfFirst { it.sourceSpan.start.index >= sourceSpan.start.index }
-
-        if (start == -1) {
-            start = tokens.lastIndex
-        }
-
-        var endExclusive = tokens.indexOfFirst { it.sourceSpan.end.index > sourceSpan.end.index }
-
-        if (endExclusive == -1) {
-            endExclusive = tokens.size
-        }
-
-        return start..<endExclusive
-    }
 }
