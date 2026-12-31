@@ -291,6 +291,12 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
             compareBy<RoutePotential> { it.furthestState.reader.cursor }.thenBy { it.furthestState.route.size }
         )
         val route = potential.furthestState.route
+
+        // コマンド名が不明なら signatureHelp は出さなくていいでしょう
+        if (route.isEmpty()) {
+            return CompletableFuture.completedFuture(null)
+        }
+
         val tail = route.last()
         val children = tail.getEffectiveChildren().values
 
