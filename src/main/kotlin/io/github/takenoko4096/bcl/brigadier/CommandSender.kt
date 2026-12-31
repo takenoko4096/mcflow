@@ -23,8 +23,10 @@ data class CommandSender(
         }
 
     companion object {
-        val MCFUNCTION_LANGUAGE = Language(TreeSitterMcfunction.mcfunction())
+        val MCFUNCTION_LANGUAGE
+            get() = Language(TreeSitterMcfunction.mcfunction())
 
-        val MCFLOW_LANGUAGE = Language(TreeSitterMcflow.mcflow())
+        val MCFLOW_LANGUAGE
+            get() = Language(TreeSitterMcflow.mcflow())
     }
 }

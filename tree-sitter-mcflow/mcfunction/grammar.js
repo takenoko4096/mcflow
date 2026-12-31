@@ -20,7 +20,11 @@ export default grammar({
 
         command_line: $ => prec.right(seq(
             optional($._indent),
-            repeat1(choice(
+            choice(
+                $.string,
+                $._command_content_start,
+            ),
+            repeat(choice(
                 $.string,
                 $.command_content,
             )),
@@ -28,6 +32,14 @@ export default grammar({
                 $.line_comment,
                 $.comment_command,
             )),
+        )),
+
+        _command_content_start: $ => token(
+            /[^#"\t \r\n][^#"\r\n]*/
+        ),
+
+        command_content: $ => token(prec(2,
+            /[^#"\r\n]+/
         )),
 
         comment_command: $ => token(prec(2, seq(
@@ -48,10 +60,6 @@ export default grammar({
             )),
             '"',
         )),
-
-        command_content: $ => token(
-            /[^#"\r\n]+/
-        ),
 
         _indent: $ => token(prec(1, /[ \t]+/)),
 

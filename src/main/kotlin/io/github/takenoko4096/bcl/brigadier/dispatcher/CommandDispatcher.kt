@@ -238,7 +238,7 @@ class CommandDispatcher(
         )
     }
 
-    private fun comparePotentials(a: RoutePotential, b: RoutePotential): Int {
+    fun comparePotentials(a: RoutePotential, b: RoutePotential): Int {
         val aNoError = a.diagnostics.none { it.isError }
         val bNoError = b.diagnostics.none { it.isError }
 
@@ -252,12 +252,19 @@ class CommandDispatcher(
             )
             else -> compareValuesBy(
                 a, b,
+                { it.furthestState.reader.isOver() },
+                { it.furthestState.reader.cursor },
+                { it.furthestState.literalCount },
+                { -it.diagnostics.count { diagnostic -> diagnostic.isError } }
+            )
+            /*else -> compareValuesBy(
+                a, b,
                 { it.errorCursor ?: it.furthestState.reader.cursor },
                 { -it.diagnostics.count { diagnostic -> diagnostic.isError } },
                 { it.furthestState.reader.isOver() },
                 { it.furthestState.reader.cursor },
                 { it.furthestState.literalCount }
-            )
+            )*/
         }
     }
 
@@ -325,7 +332,13 @@ class CommandDispatcher(
         val reader = context.reader
 
         if (reader.isOver()) {
-            context.addMissingArgumentCompletion()
+            if (reader.hasSeparatorBeforeCursor()) {
+                context.completionCandidates.add(CompletionCandidate(
+                    context.current,
+                    reader.getOverNextSourceSpan().start,
+                    null
+                ))
+            }
 
             throw reader.exception(
                 reader.getOverNextSourceSpan(),
@@ -390,7 +403,13 @@ class CommandDispatcher(
         val reader = context.reader
 
         if (reader.isOver()) {
-            context.addMissingArgumentCompletion()
+            if (reader.hasSeparatorBeforeCursor()) {
+                context.completionCandidates.add(CompletionCandidate(
+                    context.current,
+                    reader.getOverNextSourceSpan().start,
+                    null
+                ))
+            }
 
             throw reader.exception(
                 reader.getOverNextSourceSpan(),
@@ -544,7 +563,7 @@ class CommandDispatcher(
             }
 
         return RoutePotential(
-            state = context.resultState(),
+            state = context.stateAtParseError ?: context.nextState,
             diagnostics = diagnostics + listOfNotNull(diagnostic),
             completionCandidates = completions,
             semanticTokens = context.semanticTokens.toList()
@@ -572,7 +591,7 @@ class CommandDispatcher(
 
             return listOf(
                 RoutePotential(
-                    state = context.resultState(),
+                    state = context.stateAtParseError ?: context.nextState,
                     diagnostics = diagnostics +
                         BclDiagnostic(
                             "予期しない引数です: ${getExpectationMessage(children.values)}",

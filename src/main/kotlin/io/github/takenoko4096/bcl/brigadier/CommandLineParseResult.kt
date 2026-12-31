@@ -52,7 +52,17 @@ sealed class CommandLineParseResult(
         semanticTokens
     ) {
         override fun toString(): String {
-            return "Successful<${route.joinToString(" ") { it.toString() }}> $arguments"
+            val sb = StringBuilder()
+            sb.append("-----Failure-----")
+            sb.append('\n')
+            sb.append("command:")
+            sb.append('\n')
+            sb.append(route.joinToString(" ") { it.toString() })
+            sb.append('\n')
+            sb.append("arguments[${arguments.size}]:")
+            sb.append('\n')
+            sb.append("-----------------")
+            return sb.toString()
         }
     }
 
@@ -82,15 +92,23 @@ sealed class CommandLineParseResult(
         semanticTokens
     ) {
         override fun toString(): String {
-            return if (command == null) {
-                "Failure<UNKNOWN COMMAND> $arguments;\n${diagnostics.joinToString("; ")}"
-            }
-            else if (route.isEmpty()) {
-                "Failure<${command.name}> $arguments;\n${diagnostics.joinToString("; ")}"
-            }
-            else {
-                "Failure<${route.joinToString(" ") { it.toString() }}> $arguments;\n${diagnostics.joinToString("; ")}"
-            }
+            val sb = StringBuilder()
+            sb.append("-----Failure-----")
+            sb.append('\n')
+            sb.append("command:")
+            sb.append('\n')
+            sb.append(route.joinToString(" ") { it.toString() }.ifEmpty { "UNKNOWN COMMAND" })
+            sb.append('\n')
+            sb.append("arguments[${arguments.size}]:")
+            sb.append('\n')
+            sb.append(arguments.joinToString(", ") { it.toString() })
+            sb.append('\n')
+            sb.append("diagnostics[${diagnostics.size}]:")
+            sb.append('\n')
+            sb.append(diagnostics.joinToString("\n") { it.toString() })
+            sb.append('\n')
+            sb.append("-----------------")
+            return sb.toString()
         }
     }
 

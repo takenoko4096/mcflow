@@ -77,7 +77,9 @@ class BclDocumentSemanticAnalyzer(
 
         when (node.type) {
             "command_line" -> {
-                commands.add(command(context, node, vanillaCommandDispatcher))
+                val commandAnalysis = command(context, node, vanillaCommandDispatcher)
+                commands.add(commandAnalysis)
+                diagnostics.addAll(commandAnalysis.result.diagnostics)
 
                 // 子の comment_command を並列化する
                 for (child in node.children) {
@@ -90,7 +92,9 @@ class BclDocumentSemanticAnalyzer(
                 }
             }
             "comment_command" -> {
-                commands.add(command(context, node, commentCommandDispatcher))
+                val commandAnalysis = command(context, node, commentCommandDispatcher)
+                commands.add(commandAnalysis)
+                diagnostics.addAll(commandAnalysis.result.diagnostics)
             }
             "statement" -> {
                 // not implemented

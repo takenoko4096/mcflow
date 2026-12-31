@@ -2,6 +2,7 @@ package io.github.takenoko4096.bcl.server
 
 import io.github.takenoko4096.bcl.analyze.BclDocumentSemanticAnalyzationContext
 import io.github.takenoko4096.bcl.analyze.BclDocumentSemanticAnalyzer
+import io.github.takenoko4096.bcl.brigadier.BclDiagnostic
 import io.github.takenoko4096.bcl.brigadier.CommandSender
 import io.github.takenoko4096.bcl.brigadier.dispatcher.RoutePotential
 import io.github.takenoko4096.bcl.brigadier.node.ArgumentCommandNode
@@ -9,7 +10,6 @@ import io.github.takenoko4096.bcl.brigadier.node.Command
 import io.github.takenoko4096.bcl.brigadier.node.LiteralCommandNode
 import io.github.takenoko4096.bcl.completer.BclArgumentCompletionException
 import io.github.takenoko4096.bcl.completer.BclCompletionContext
-import io.github.takenoko4096.bcl.reader.CommandLineReader
 import io.github.takenoko4096.bcl.tokenizer.BclTokenizer
 import io.github.takenoko4096.bcl.tokenizer.KeyChar
 import io.github.takenoko4096.bcl.tokenizer.SourcePosition
@@ -27,6 +27,7 @@ import org.eclipse.lsp4j.InlayHint
 import org.eclipse.lsp4j.InlayHintKind
 import org.eclipse.lsp4j.InlayHintParams
 import org.eclipse.lsp4j.ParameterInformation
+import org.eclipse.lsp4j.PublishDiagnosticsParams
 import org.eclipse.lsp4j.SemanticTokens
 import org.eclipse.lsp4j.SemanticTokensParams
 import org.eclipse.lsp4j.SignatureHelp
@@ -41,13 +42,7 @@ import java.util.concurrent.CompletableFuture
 class McflowTextDocumentService(private val server: BedrockCommandLanguageServer) : TextDocumentService {
     private val documents = mutableMapOf<String, CommandDocumentState>()
 
-    override fun didOpen(params: DidOpenTextDocumentParams) {
-        val sender = CommandSender(isMcflow = params.textDocument.languageId == "mcflow")
-
-        val sourceCode = params.textDocument.text
-            .replace(KeyChar.WINDOWS_LINE_SEPARATOR_SEQUENCE, KeyChar.LINEBREAK.toString())
-            .replace(KeyChar.MAC_LINE_SEPARATOR, KeyChar.LINEBREAK)
-
+    private fun loadCommandDocument(sender: CommandSender, sourceCode: String): CommandDocumentState.Loaded {
         // まずソースファイルの概形を tree-sitter に解析させる
         val parser = Parser(sender.language)
         val tree = parser.parse(sourceCode).orElseThrow()
@@ -56,29 +51,69 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
         val tokenizer = BclTokenizer(sourceCode, sender, interpretComments = true)
         val (tokens, comments) = tokenizer.tokenize()
 
+        // 意味解析 (全文)
         val analyzer = BclDocumentSemanticAnalyzer(sender, server.vanillaCommandDispatcher, server.commentCommandDispatcher)
         val context = BclDocumentSemanticAnalyzationContext(sourceCode, tokens)
         val analysis = analyzer.analyze(context, tree.rootNode)
 
-        val state =  CommandDocumentState(
+        return CommandDocumentState.Loaded(
             sender, sourceCode,
             tokens, comments,
             parser, tree,
             semanticAnalysis = analysis
         )
+    }
 
-        documents[params.textDocument.uri] = state
+    private fun publishDiagnosticsToClient(uri: String, diagnostics: List<BclDiagnostic>) {
+        server.client.publishDiagnostics(PublishDiagnosticsParams(
+            uri,
+            diagnostics.map { it.toLsp4jDiagnostic() }
+        ))
+    }
+
+    override fun didOpen(params: DidOpenTextDocumentParams) {
+        val sender = CommandSender(isMcflow = params.textDocument.languageId == "mcflow")
+
+        val sourceCode = params.textDocument.text
+            .replace(KeyChar.WINDOWS_LINE_SEPARATOR_SEQUENCE, KeyChar.LINEBREAK.toString())
+            .replace(KeyChar.MAC_LINE_SEPARATOR, KeyChar.LINEBREAK)
+
+        documents[params.textDocument.uri] = try {
+            loadCommandDocument(sender, sourceCode).apply {
+                publishDiagnosticsToClient(params.textDocument.uri, semanticAnalysis.diagnostics)
+            }
+        }
+        catch (e: Exception) {
+            e.printStackTrace(System.err)
+            CommandDocumentState.Unloaded(sender, sourceCode)
+        }
     }
 
     override fun didClose(params: DidCloseTextDocumentParams) {
         val state = documents[params.textDocument.uri] ?: return
-        state.parser.close()
-        state.tree.close()
+
+        if (state is CommandDocumentState.Loaded) {
+            state.parser.close()
+            state.tree.close()
+        }
+
         documents.remove(params.textDocument.uri)
     }
 
     override fun didChange(params: DidChangeTextDocumentParams) {
         val state = documents[params.textDocument.uri] ?: return
+
+        if (state !is CommandDocumentState.Loaded) {
+            try {
+                documents[params.textDocument.uri] = loadCommandDocument(state.sender, state.sourceCode).apply {
+                    publishDiagnosticsToClient(params.textDocument.uri, semanticAnalysis.diagnostics)
+                }
+            }
+            catch (e: Exception) {
+                e.printStackTrace(System.err)
+            }
+            return
+        }
 
         val oldSourceCode = state.sourceCode
         val oldTree = state.tree
@@ -115,16 +150,20 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
         // 編集用 Tree はもう不要
         copiedTree.close()
 
+        // 全文 tokenize
         val tokenizer = BclTokenizer(sourceCode, sender = state.sender, interpretComments = true)
         val (tokens, comments) = tokenizer.tokenize()
 
         oldTree.close()
 
+        // 全文意味解析
         val analyzer = BclDocumentSemanticAnalyzer(state.sender, server.vanillaCommandDispatcher, server.commentCommandDispatcher)
         val context = BclDocumentSemanticAnalyzationContext(sourceCode, tokens)
         val analysis = analyzer.analyze(context, newTree.rootNode)
 
-        documents[params.textDocument.uri] = CommandDocumentState(
+        publishDiagnosticsToClient(params.textDocument.uri, analysis.diagnostics)
+
+        documents[params.textDocument.uri] = CommandDocumentState.Loaded(
             sender = state.sender,
             sourceCode,
             tokens,
@@ -137,9 +176,13 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
 
     override fun didSave(params: DidSaveTextDocumentParams) {}
 
-    override fun semanticTokensFull(params: SemanticTokensParams): CompletableFuture<SemanticTokens> {
+    override fun semanticTokensFull(params: SemanticTokensParams): CompletableFuture<SemanticTokens?> {
         val state = documents[params.textDocument.uri]
             ?: return CompletableFuture.completedFuture(null)
+
+        if (state !is CommandDocumentState.Loaded) {
+            return CompletableFuture.completedFuture(null)
+        }
 
         val semanticTokens = SemanticTokens()
 
@@ -186,6 +229,10 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
         val state = documents[params.textDocument.uri]
             ?: return CompletableFuture.completedFuture(emptyList())
 
+        if (state !is CommandDocumentState.Loaded) {
+            return CompletableFuture.completedFuture(emptyList())
+        }
+
         val hints = mutableListOf<InlayHint>()
 
         val start = SourcePosition.from(state.sourceCode, params.range.start)
@@ -217,6 +264,10 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
     override fun signatureHelp(params: SignatureHelpParams): CompletableFuture<SignatureHelp?> {
         val state = documents[params.textDocument.uri]
             ?: return CompletableFuture.completedFuture(null)
+
+        if (state !is CommandDocumentState.Loaded) {
+            return CompletableFuture.completedFuture(null)
+        }
 
         if (state.comments.any { it.sourceSpan.contains(params.position) }) {
             return CompletableFuture.completedFuture(null)
@@ -278,6 +329,10 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
 
         val state = documents[params.textDocument.uri] ?: return empty
 
+        if (state !is CommandDocumentState.Loaded) {
+            return empty
+        }
+
         val comments = state.comments
         if (comments.any { it.sourceSpan.contains(params.position) }) return empty
 
@@ -290,13 +345,13 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
             }
 
         val result = commandView.commandLineParseResult
-        val subSourceCode = commandView.subSourceCodeUntil(cursor.index)
+        // val subSourceCode = commandView.subSourceCodeUntil(cursor.index)
         val subReader = commandView.subReaderUntil(cursor.index)
         val subResult = result.dispatcher.parse(subReader, state.sender)
 
-        System.err.println("sub source code: $subSourceCode")
+        /*System.err.println("sub source code: $subSourceCode")
         System.err.println("source span: ${subReader.sourceSpan.getStringFromSourceCode(state.sourceCode)}, sub tokens: ${subReader.tokens}")
-        System.err.println(subResult.completionCandidates)
+        System.err.println(subResult.completionCandidates)*/
 
         val items = mutableListOf<CompletionItem>()
 
@@ -334,7 +389,7 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
                         ""
                     }
                     else {
-                        try { inputSourceSpan.getStringFromSourceCode(subSourceCode) }
+                        try { inputSourceSpan.getStringFromSourceCode(state.sourceCode) }
                         catch (_: Exception) { "" }
                     }
 

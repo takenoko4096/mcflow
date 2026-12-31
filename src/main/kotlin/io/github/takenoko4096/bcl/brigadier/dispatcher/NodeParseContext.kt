@@ -47,18 +47,6 @@ data class NodeParseContext(
         )
     }
 
-    /*
-     * 最終的な RoutePotential に使う state
-     */
-    fun resultState(): DispatcherParseState {
-        return stateAtParseError ?: nextState
-    }
-
-    /*
-     * 権限チェック。
-     *
-     * 元コードの permission() と同じ処理。
-     */
     fun checkPermission(start: SourcePosition, end: SourcePosition) {
         val context = CommandRequireContext(
             sourceCode,
@@ -71,19 +59,6 @@ data class NodeParseContext(
 
         if (result is CommandRequireContext.Failure) {
             diagnostics += result.diagnostic
-        }
-    }
-
-    /*
-     * 引数不足時の completion candidate を追加する
-     */
-    fun addMissingArgumentCompletion() {
-        if (reader.hasSeparatorBeforeCursor()) {
-            completionCandidates.add(CompletionCandidate(
-                current,
-                reader.getOverNextSourceSpan().start,
-                null
-            ))
         }
     }
 }
