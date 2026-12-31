@@ -49,6 +49,8 @@ tasks {
     }
 
     register<Copy>("putJar") {
+        description = "サーバーとなる .jar ファイルを拡張機能ディレクトリの中に配置します。"
+
         val shadowJarTask = named<ShadowJar>("shadowJar")
 
         dependsOn(shadowJarTask)
@@ -58,17 +60,8 @@ tasks {
         into("extension/server")
     }
 
-    register<Copy>("putTreeSitter") {
-        from(
-            projectDir.resolve("tree-sitter-mcflow/mcflow/build/tree-sitter-mcflow.dll"),
-            projectDir.resolve("tree-sitter-mcflow/mcfunction/build/tree-sitter-mcfunction.dll")
-        )
-
-        into("extension/native")
-    }
-
     named("shadowJar") {
-        finalizedBy("putJar", "putTreeSitter")
+        finalizedBy("putJar")
     }
 }
 

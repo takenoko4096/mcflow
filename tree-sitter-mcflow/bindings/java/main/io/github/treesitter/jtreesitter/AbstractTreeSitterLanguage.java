@@ -1,6 +1,9 @@
 package io.github.treesitter.jtreesitter;
 
+import io.github.takenoko4096.bcl.server.NativeLibraryResolver;
+
 import java.lang.foreign.*;
+import java.util.Locale;
 
 public abstract class AbstractTreeSitterLanguage {
     private static final ValueLayout VOID_PTR = ValueLayout.ADDRESS.withTargetLayout(MemoryLayout.sequenceLayout(Long.MAX_VALUE, ValueLayout.JAVA_BYTE));
@@ -46,8 +49,12 @@ public abstract class AbstractTreeSitterLanguage {
 
     private SymbolLookup findLibrary() {
         try {
-            final var library = System.mapLibraryName(libraryName());
-            return SymbolLookup.libraryLookup(library, arena);
+            final var filename = System.mapLibraryName(libraryName());
+            final var path = NativeLibraryResolver.INSTANCE.resolve(filename);
+
+            return SymbolLookup.libraryLookup(path, arena);
+            /*final var library = System.mapLibraryName(libraryName());
+            return SymbolLookup.libraryLookup(library, arena);*/
         }
         catch (IllegalArgumentException ex1) {
             try {

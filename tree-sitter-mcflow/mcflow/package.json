@@ -48,6 +48,6 @@
         "prestart": "tree-sitter build --wasm",
         "start": "tree-sitter playground",
         "test": "node --test bindings/node/*_test.js",
-        "generate-then-build": "tree-sitter generate && tree-sitter build -o \"./build/tree-sitter-mcflow.dll\""
+        "generate-then-build": "tree-sitter generate && tree-sitter build -o \"../../extension/native/windows-x86_64/tree-sitter-mcflow.dll\""
     }
 }
