@@ -58,6 +58,7 @@ jobs:
         run: |
           cmake -S tree-sitter-runtime -B runtime-build `
             -DBUILD_SHARED_LIBS=ON `
+            -DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=ON `
             -DCMAKE_BUILD_TYPE=Release
           cmake --build runtime-build --config Release --target tree-sitter
         if: runner.os == 'Windows'
@@ -90,6 +91,18 @@ jobs:
             Select-Object -First 1
           if (!$file) { throw "Runtime library not found" }
           Copy-Item $file.FullName "staging/native/${{ matrix.platform }}/"
+                    $runtimePath = "staging/native/${{ matrix.platform }}/${{ matrix.runtime_file }}"
+          $exports = (& dumpbin /exports $runtimePath 2>&1 | Out-String)
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "dumpbin failed"
+          }
+
+          if ($exports -notmatch '(?m)\bts_set_allocator\b') {
+            throw "ts_set_allocator is not exported by Runtime DLL"
+          }
+
+          Write-Host "Runtime exports verified."
 
       - name: Copy Runtime (Unix)
         if: runner.os != 'Windows'
