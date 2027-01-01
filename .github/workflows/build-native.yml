@@ -1,0 +1,106 @@
+name: build-native
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows-x86_64
+            runtime_file: tree-sitter.dll
+            mcflow_file: tree-sitter-mcflow.dll
+            mcfunction_file: tree-sitter-mcfunction.dll
+
+          - os: ubuntu-latest
+            platform: linux-x86_64
+            runtime_file: libtree-sitter.so
+            mcflow_file: libtree-sitter-mcflow.so
+            mcfunction_file: libtree-sitter-mcfunction.so
+
+          - os: macos-14
+            platform: macos-aarch64
+            runtime_file: libtree-sitter.dylib
+            mcflow_file: libtree-sitter-mcflow.dylib
+            mcfunction_file: libtree-sitter-mcfunction.dylib
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Tree-sitter Runtime のソースを取得
+      - uses: actions/checkout@v4
+        with:
+          repository: tree-sitter/tree-sitter
+          ref: ${{ vars.TREE_SITTER_REF }}
+          path: tree-sitter-runtime
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+
+      # Tree-sitter CLI
+      - name: Install Tree-sitter CLI
+        run: cargo install tree-sitter-cli --locked
+
+      # 出力先
+      - name: Create output directory
+        shell: bash
+        run: mkdir -p "staging/native/${{ matrix.platform }}"
+
+      # Runtime
+      - name: Build Tree-sitter Runtime
+        run: |
+          cmake -S tree-sitter-runtime -B runtime-build `
+            -DBUILD_SHARED_LIBS=ON `
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build runtime-build --config Release --target tree-sitter
+        if: runner.os == 'Windows'
+        shell: pwsh
+
+      - name: Build Tree-sitter Runtime (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          cmake -S tree-sitter-runtime -B runtime-build \
+            -DBUILD_SHARED_LIBS=ON \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build runtime-build --config Release --target tree-sitter
+
+      # Parser
+      - name: Build Parsers
+        shell: bash
+        run: |
+          tree-sitter build tree-sitter-mcflow/mcflow \
+            --output "staging/native/${{ matrix.platform }}/${{ matrix.mcflow_file }}"
+
+          tree-sitter build tree-sitter-mcflow/mcfunction \
+            --output "staging/native/${{ matrix.platform }}/${{ matrix.mcfunction_file }}"
+
+      # Runtime の配置
+      - name: Copy Runtime (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $file = Get-ChildItem runtime-build -Recurse -Filter "${{ matrix.runtime_file }}" |
+            Select-Object -First 1
+          if (!$file) { throw "Runtime library not found" }
+          Copy-Item $file.FullName "staging/native/${{ matrix.platform }}/"
+
+      - name: Copy Runtime (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          file=$(find runtime-build -type f -name '${{ matrix.runtime_file }}' | head -n 1)
+          test -n "$file" || exit 1
+          cp "$file" "staging/native/${{ matrix.platform }}/"
+
+      # 成果物
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-${{ matrix.platform }}
+          path: staging/native/${{ matrix.platform }}/
+          if-no-files-found: error
