@@ -10,6 +10,7 @@ import io.github.takenoko4096.bcl.reader.CommandLineReader
 import io.github.takenoko4096.bcl.tokenizer.SourcePosition
 import io.github.treesitter.jtreesitter.Tree
 
+@Deprecated("No longer in use")
 class BclSyntaxTreeBuilder(
     private val sender: CommandSender,
     private val vanillaCommandDispatcher: CommandDispatcher,

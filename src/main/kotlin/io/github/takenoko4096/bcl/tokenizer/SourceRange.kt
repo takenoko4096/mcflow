@@ -8,6 +8,10 @@ class SourceRange(val start: SourcePosition, val endExclusive: SourcePosition) {
         get() = !isEmpty
 
     fun toSourceSpan(sourceCode: String): SourceSpan {
+        if (isEmpty) {
+            throw IllegalStateException("This source range is empty")
+        }
+
         return SourceSpan(
             start,
             SourcePosition.toSourcePosition(sourceCode, endExclusive.index - 1)!!

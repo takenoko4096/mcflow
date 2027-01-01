@@ -3,6 +3,7 @@ package io.github.takenoko4096.bcl.brigadier.value.entity
 import io.github.takenoko4096.bcl.server.BclSemanticToken
 import io.github.takenoko4096.bcl.brigadier.argument.ArgumentParseResult
 import io.github.takenoko4096.bcl.brigadier.BclDiagnostic
+import io.github.takenoko4096.bcl.brigadier.CommandSender
 import io.github.takenoko4096.bcl.brigadier.argument.ArgumentParseContext
 import io.github.takenoko4096.bcl.brigadier.argument.NoValuedArgument
 import io.github.takenoko4096.bcl.brigadier.argument.type.EntitySelectorArgumentType
@@ -13,6 +14,7 @@ import io.github.takenoko4096.bcl.server.BclSemanticTokenType
 import io.github.takenoko4096.bcl.tokenizer.BclTokenizer
 import io.github.takenoko4096.bcl.tokenizer.KeyChar
 import io.github.takenoko4096.bcl.tokenizer.SourcePosition
+import io.github.takenoko4096.bcl.tokenizer.SourceRange
 import io.github.takenoko4096.bcl.tokenizer.SourceSpan
 
 class EntitySelector(val type: SelectorType, val arguments: SelectorArguments) {
@@ -29,6 +31,39 @@ class EntitySelector(val type: SelectorType, val arguments: SelectorArguments) {
     }
 
     companion object {
+        fun parse(context: ArgumentParseContext, range: SourceRange, sender: CommandSender, fallbackSourceSpan: SourceSpan): ArgumentParseResult<EntitySelector> {
+            val type = EntitySelectorArgumentType()
+
+            if (range.isEmpty) {
+                return NoValuedArgument(
+                    type,
+                    fallbackSourceSpan,
+                    listOf(BclDiagnostic(
+                        "空のセレクターは無効です",
+                        context.reader.sourceCode,
+                        fallbackSourceSpan
+                    ))
+                )
+            }
+
+            val string = range.subSourceCode(context.reader.sourceCode)
+            val tokenizer = BclTokenizer(string, sender, interpretComments = false)
+            val tokens = tokenizer.tokenize().tokens
+
+            val sourceSpan = range.toSourceSpan(context.reader.sourceCode)
+            val overSourcePosition = SourcePosition.toSourcePosition(context.reader.sourceCode, range.endExclusive.index)!!
+
+            val reader = TokenSeqReader(
+                context.reader.sourceCode,
+                tokens,
+                sourceSpan,
+                overSourcePosition,
+                ::BclParseException
+            )
+
+            return type.parse(context.copy(reader = reader))
+        }
+
         /**
          * @param string must be normalized
          */

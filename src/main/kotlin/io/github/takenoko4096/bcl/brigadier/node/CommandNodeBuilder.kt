@@ -1,6 +1,5 @@
 package io.github.takenoko4096.bcl.brigadier.node
 
-import io.github.takenoko4096.bcl.brigadier.node.Command
 import io.github.takenoko4096.bcl.brigadier.dispatcher.CommandExecuteContext
 import io.github.takenoko4096.bcl.brigadier.dispatcher.CommandRequireContext
 import io.github.takenoko4096.bcl.brigadier.argument.type.ArgumentType

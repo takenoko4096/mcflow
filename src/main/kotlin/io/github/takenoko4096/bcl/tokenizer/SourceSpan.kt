@@ -160,7 +160,7 @@ data class SourceSpan(val start: SourcePosition, val end: SourcePosition) {
         val endExclusive = SourcePosition.toSourcePosition(
             sourceCode,
             endIndexExclusive,
-        ) ?: throw IllegalArgumentException("SourceSpan end exceeds source code length.")
+        ) ?: throw IllegalArgumentException("SourceSpan end exceeds source code length: endIndexExclusive = $endIndexExclusive, sourceCode.length = ${sourceCode.length}")
 
         return Range(
             start.toLsp4jPosition(),

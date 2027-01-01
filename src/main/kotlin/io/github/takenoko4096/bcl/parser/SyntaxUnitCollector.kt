@@ -2,6 +2,7 @@ package io.github.takenoko4096.bcl.parser
 
 import io.github.treesitter.jtreesitter.Tree
 
+@Deprecated("No longer in use")
 class SyntaxUnitCollector(private val sourceCode: String) {
     private typealias TreeSitterNode = io.github.treesitter.jtreesitter.Node
 

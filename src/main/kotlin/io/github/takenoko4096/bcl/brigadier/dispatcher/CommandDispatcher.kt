@@ -621,7 +621,7 @@ class CommandDispatcher(
         return when (candidates.size) {
             0 -> ""
             1 -> "${candidates.first()} が期待されています"
-            else -> candidates.joinToString(separator = " | ", postfix = " のいずれかが期待されています")
+            else -> candidates.distinct().joinToString(separator = " | ", postfix = " のいずれかが期待されています")
         }
     }
 }

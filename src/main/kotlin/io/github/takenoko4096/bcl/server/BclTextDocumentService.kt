@@ -25,6 +25,7 @@ import org.eclipse.lsp4j.services.LanguageClient
 import org.eclipse.lsp4j.services.TextDocumentService
 import java.util.concurrent.CompletableFuture
 
+@Deprecated("No longer in use")
 class BclTextDocumentService(private val server: BedrockCommandLanguageServer) : TextDocumentService {
     private val files = mutableMapOf<String, CommandDocument>()
 

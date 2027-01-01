@@ -7,6 +7,7 @@ import io.github.takenoko4096.bcl.tokenizer.SourceSpan
 import io.github.takenoko4096.bcl.tokenizer.Token
 import io.github.treesitter.jtreesitter.Range
 
+@Deprecated("No longer in use")
 data class SyntaxTreeBuildContext(val sourceCode: String, val tokens: List<Token>) {
     private val overSourcePosition = SourcePosition.toSourcePosition(sourceCode, sourceCode.length)!!
 

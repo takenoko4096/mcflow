@@ -36,6 +36,7 @@ import io.github.takenoko4096.bcl.tokenizer.Symbol
 import io.github.takenoko4096.bcl.tokenizer.Token
 import io.github.takenoko4096.bcl.tokenizer.TokenType
 
+@Deprecated("No longer in use")
 class BclParser(
     sourceCode: String,
     tokens: List<Token>,
