@@ -21,7 +21,7 @@ jobs:
             mcflow_file: libtree-sitter-mcflow.so
             mcfunction_file: libtree-sitter-mcfunction.so
 
-          - os: macos-14
+          - os: macos-15
             platform: macos-aarch64
             runtime_file: libtree-sitter.dylib
             mcflow_file: libtree-sitter-mcflow.dylib
@@ -90,6 +90,19 @@ jobs:
             Select-Object -First 1
           if (!$file) { throw "Runtime library not found" }
           Copy-Item $file.FullName "staging/native/${{ matrix.platform }}/"
+
+      - name: Inspect Runtime Build
+        if: runner.os != 'Windows'
+        run: |
+          echo "=== Runtime build files ==="
+          find runtime-build -type f | sort
+
+          echo "=== CMake target information ==="
+          cmake --build runtime-build --target help
+
+          echo "=== CMake cache ==="
+          grep -E 'BUILD_SHARED_LIBS|CMAKE_BUILD_TYPE|CMAKE_GENERATOR' \
+            runtime-build/CMakeCache.txt || true
 
       - name: Copy Runtime (Unix)
         if: runner.os != 'Windows'
