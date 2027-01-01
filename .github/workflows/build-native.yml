@@ -91,6 +91,16 @@ jobs:
           if (!$file) { throw "Runtime library not found" }
           Copy-Item $file.FullName "staging/native/${{ matrix.platform }}/"
 
+      - name: Inspect macOS Runtime
+        if: runner.os == 'macOS'
+        run: |
+          echo "=== Runtime build files ==="
+          find runtime-build -type f | sort
+
+          echo "=== CMake cache ==="
+          grep -E 'BUILD_SHARED_LIBS|CMAKE_BUILD_TYPE' \
+            runtime-build/CMakeCache.txt || true
+
       - name: Copy Runtime (Unix)
         if: runner.os != 'Windows'
         shell: bash

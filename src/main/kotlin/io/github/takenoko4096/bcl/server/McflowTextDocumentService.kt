@@ -287,8 +287,14 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
         val subReader = commandView.subReaderUntil(cursor.index)
 
         val potentials = result.dispatcher.parsePotentials(subReader, state.sender)
+
+        if (potentials.isEmpty()) {
+            return CompletableFuture.completedFuture(null)
+        }
+
         val potential = potentials.maxWith(
-            compareBy<RoutePotential> { it.furthestState.reader.cursor }.thenBy { it.furthestState.route.size }
+            compareBy<RoutePotential> { it.furthestState.reader.cursor }
+                .thenBy { it.furthestState.route.size }
         )
         val route = potential.furthestState.route
 
