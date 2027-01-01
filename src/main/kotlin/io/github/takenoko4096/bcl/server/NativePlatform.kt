@@ -12,32 +12,23 @@ enum class NativePlatform(val directory: String) {
 
     companion object {
         fun current(): NativePlatform {
-            val os = System.getProperty("os.name")
-                .lowercase(Locale.ROOT)
-
-            val arch = System.getProperty("os.arch")
-                .lowercase(Locale.ROOT)
+            val os = System.getProperty("os.name").lowercase(Locale.ROOT)
+            val arch = System.getProperty("os.arch").lowercase(Locale.ROOT)
 
             val architecture = when (arch) {
                 "amd64", "x86_64" -> "x86_64"
                 "aarch64", "arm64" -> "aarch64"
-                else -> throw UnsupportedOperationException(
-                    "Unsupported architecture: $arch"
-                )
+                else -> throw UnsupportedOperationException("Unsupported architecture: $arch")
             }
 
             val operatingSystem = when {
                 os.startsWith("windows") -> "windows"
                 os.startsWith("linux") -> "linux"
                 os.startsWith("mac") -> "macos"
-                else -> throw UnsupportedOperationException(
-                    "Unsupported OS: $os"
-                )
+                else -> throw UnsupportedOperationException("Unsupported OS: $os")
             }
 
-            return entries.first {
-                it.directory == "$operatingSystem-$architecture"
-            }
+            return entries.first { it.directory == "$operatingSystem-$architecture" }
         }
     }
 }
