@@ -91,35 +91,26 @@ jobs:
           if (!$file) { throw "Runtime library not found" }
           Copy-Item $file.FullName "staging/native/${{ matrix.platform }}/"
 
-      - name: Inspect macOS Runtime
-        if: runner.os == 'macOS'
-        run: |
-          echo "=== Runtime build files ==="
-          find runtime-build -type f | sort
-
-          echo "=== CMake cache ==="
-          grep -E 'BUILD_SHARED_LIBS|CMAKE_BUILD_TYPE' \
-            runtime-build/CMakeCache.txt || true
-
       - name: Copy Runtime (Unix)
         if: runner.os != 'Windows'
         shell: bash
         run: |
           if [[ "${{ runner.os }}" == "Linux" ]]; then
-            file=$(find runtime-build -type f -name 'libtree-sitter.so.*' | head -n 1)
-            test -n "$file" || {
-              echo "Runtime library not found"
-              exit 1
-            }
-            cp "$file" "staging/native/${{ matrix.platform }}/libtree-sitter.so"
+            pattern='libtree-sitter.so.*'
+            output='libtree-sitter.so'
           else
-            file=$(find runtime-build -type f -name 'libtree-sitter.dylib' | head -n 1)
-            test -n "$file" || {
-              echo "Runtime library not found"
-              exit 1
-            }
-            cp "$file" "staging/native/${{ matrix.platform }}/"
+            pattern='libtree-sitter.*.dylib'
+            output='libtree-sitter.dylib'
           fi
+
+          file=$(find runtime-build -type f -name "$pattern" | head -n 1)
+
+          if [[ -z "$file" ]]; then
+            echo "Runtime library not found (pattern: $pattern)"
+            exit 1
+          fi
+
+          cp "$file" "staging/native/${{ matrix.platform }}/$output"
 
       # 成果物
       - uses: actions/upload-artifact@v4
