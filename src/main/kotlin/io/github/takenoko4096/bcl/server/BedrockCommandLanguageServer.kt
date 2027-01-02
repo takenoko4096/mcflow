@@ -1,7 +1,5 @@
 package io.github.takenoko4096.bcl.server
 
-import io.github.takenoko4096.bcl.Commands
-import io.github.takenoko4096.bcl.CommentCommands
 import io.github.takenoko4096.bcl.brigadier.dispatcher.CommandDispatcher
 import org.eclipse.lsp4j.*
 import org.eclipse.lsp4j.jsonrpc.messages.Either
@@ -12,46 +10,46 @@ import org.eclipse.lsp4j.services.TextDocumentService
 import org.eclipse.lsp4j.services.WorkspaceService
 import java.util.concurrent.CompletableFuture
 
-class BedrockCommandLanguageServer : LanguageServer, LanguageClientAware {
+class BedrockCommandLanguageServer(
+    val vanillaCommandDispatcher: CommandDispatcher,
+    val commentCommandDispatcher: CommandDispatcher
+) : LanguageServer, LanguageClientAware {
     private val textDocumentService = McflowTextDocumentService(this) // BclTextDocumentService(this)
 
-    private val workspaceService = BclWorkspaceService(this)
+    private val workspaceService = McflowWorkspaceService(this)
 
     lateinit var client: LanguageClient
-
-    val vanillaCommandDispatcher = CommandDispatcher("root").apply {
-        Commands.getAllVanillaCommandBuilders().forEach(::register)
-    }
-
-    val commentCommandDispatcher = CommandDispatcher("root", BclSemanticTokenType.COMMENT_COMMAND).apply {
-        CommentCommands.getAllCommentCommandBuilders().forEach(::register)
-    }
 
     override fun connect(client: LanguageClient) {
         this.client = client
     }
 
-    private fun getServerCapabilities(): ServerCapabilities {
-        val capabilities = ServerCapabilities()
-        capabilities.textDocumentSync = Either.forLeft(TextDocumentSyncKind.Incremental)
-        capabilities.inlayHintProvider = Either.forLeft(true)
-        capabilities.semanticTokensProvider = SemanticTokensWithRegistrationOptions(
-            SemanticTokensLegend(
-                BclSemanticTokenType.entries.map { it.getString() },
-                emptyList()
-            )
-        ).apply { full = Either.forLeft(true) }
-        capabilities.completionProvider = CompletionOptions().apply {
-            triggerCharacters = TRIGGER_CHARACTERS
-        }
-        capabilities.signatureHelpProvider = SignatureHelpOptions(TRIGGER_CHARACTERS)
-        // capabilities.hoverProvider = Either.forLeft(true)
-
-        return capabilities
-    }
-
     override fun initialize(initializeParams: InitializeParams): CompletableFuture<InitializeResult> {
-        return CompletableFuture.completedFuture(InitializeResult(getServerCapabilities()))
+        return CompletableFuture.completedFuture(InitializeResult(
+            ServerCapabilities().apply {
+                textDocumentSync = Either.forLeft(TextDocumentSyncKind.Incremental)
+
+                inlayHintProvider = Either.forLeft(true)
+
+                signatureHelpProvider = SignatureHelpOptions().apply {
+                    triggerCharacters = TRIGGER_CHARACTERS
+                }
+
+                completionProvider = CompletionOptions().apply {
+                    triggerCharacters = TRIGGER_CHARACTERS
+                }
+
+                semanticTokensProvider = SemanticTokensWithRegistrationOptions().apply {
+                    legend = SemanticTokensLegend(
+                        BclSemanticTokenType.entries.map { it.getString() },
+                        emptyList()
+                    )
+                    full = Either.forLeft(true)
+                }
+
+                // capabilities.hoverProvider = Either.forLeft(true)
+            }
+        ))
     }
 
     override fun shutdown(): CompletableFuture<Any> {
