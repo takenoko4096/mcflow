@@ -12,15 +12,20 @@ object KeyChar {
 
     const val UNSIGNED = 'u'
 
-    const val STRING_QUOTE = '"'
-    const val SPECIAL_STRING_QUOTE = '`'
+    const val SINGLE_QUOTE = '\''
+    const val DOUBLE_QUOTE = '"'
+    const val BACK_QUOTE = '`'
     const val ESCAPE = '\\'
     const val SLASH = '/'
     const val HASH = '#'
 
     val WHITESPACE_CHARS = setOf(SPACE, TAB, LINEBREAK)
-    val QUOTE_CHARS = setOf(STRING_QUOTE, SPECIAL_STRING_QUOTE)
-    val NUMBER_CHAR_SEQUENCE = charArrayOf('0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'a', 'b', 'c', 'd', 'e', 'f')
+    val QUOTES = mapOf(
+        SINGLE_QUOTE to TokenType.SINGLE_QUOTED,
+        DOUBLE_QUOTE to TokenType.DOUBLE_QUOTED,
+        BACK_QUOTE to TokenType.BACK_QUOTED
+    )
+    val NUMBER_CHAR_SEQUENCE = setOf('0', '1', '2', '3', '4', '5', '6', '7', '8', '9')
 
     const val LINE_COMMENT_SEQUENCE = "#"
     const val BLOCK_COMMENT_START_SEQUENCE = "#::"

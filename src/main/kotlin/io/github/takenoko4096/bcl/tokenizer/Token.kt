@@ -20,6 +20,13 @@ open class Token(
     }
 
     fun addOffset(sourceCode: String, offset: Int): Token {
+        if (this is Invalid) {
+            return Invalid(type, message, SourceSpan(
+                SourcePosition.toSourcePosition(sourceCode, sourceSpan.start.index + offset)!!,
+                SourcePosition.toSourcePosition(sourceCode, sourceSpan.end.index + offset)!!
+            ))
+        }
+
         return Token(type, value, SourceSpan(
             SourcePosition.toSourcePosition(sourceCode, sourceSpan.start.index + offset)!!,
             SourcePosition.toSourcePosition(sourceCode, sourceSpan.end.index + offset)!!
@@ -30,7 +37,11 @@ open class Token(
         type: TokenType,
         val message: String,
         sourceSpan: SourceSpan
-    ) : Token(type, message, sourceSpan) {
+    ) : Token(type, "ERROR!", sourceSpan) {
+        override val value: String
+            get() {
+                throw IllegalAccessException("Cannot access to value of invalid token: $message")
+            }
 
         override fun toString(): String {
             return "InvalidToken(${type.name}, << $message >>)"

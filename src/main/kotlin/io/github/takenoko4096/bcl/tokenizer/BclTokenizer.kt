@@ -13,7 +13,7 @@ class BclTokenizer(
     private var linebreakCursor: Int = 0
 
     /**
-     * カーソルが文字列外であれば`true`
+     * カーソルが文字列外であれば `true`
      */
     private fun isOver(): Boolean {
         return cursor >= sourceCode.length
@@ -125,10 +125,21 @@ class BclTokenizer(
         return Token(TokenType.SYMBOL, symbol.value, start..end)
     }
 
-    private fun digits(radix: Int): String {
+    private fun negativeSign(): Boolean {
+        var negative = false
+
+        if (!isOver() && peek() == KeyChar.MINUS) {
+            negative = true
+            next()
+        }
+
+        return negative
+    }
+
+    private fun digits(): String {
         val sb = StringBuilder()
 
-        val numbers = KeyChar.NUMBER_CHAR_SEQUENCE.slice(0..<radix)
+        val numbers = KeyChar.NUMBER_CHAR_SEQUENCE
 
         while (!isOver() && peek() in numbers) {
             sb.append(peek())
@@ -142,7 +153,7 @@ class BclTokenizer(
      * 0b, 0o, 0x, s(signed), u(unsigned), b, s, i, l, f, d は邪魔なのでここで削除する
      * 単項演算子マイナスも含む
      */
-    private fun number(): Token {
+    /*private fun number(): Token {
         val sb = StringBuilder()
 
         val start = getCurrentSourcePosition()
@@ -161,9 +172,7 @@ class BclTokenizer(
                 if (peek(1) == null) return@run Radix.DECIMAL
 
                 if (peek(1) == entry.char && peek(2) in KeyChar.NUMBER_CHAR_SEQUENCE.slice(0..<entry.value)) {
-                    // sb.append(peek())
                     next()
-                    // sb.append(peek())
                     next()
                     return@run entry
                 }
@@ -181,8 +190,6 @@ class BclTokenizer(
 
         sb.append(intPart)
 
-        // ([0] == 小数点 or 指数指定 'e') and 10進 and ([1] <: 基数)
-        // TODO: 小数点以下省略, (絶対座標 & 整数部0 & 正) を除いて整数部0の小数の0は省略できる
         if (!isOver()
             && (peek() == KeyChar.DECIMAL_POINT || (peek() == KeyChar.EXPONENTIAL && sender.isMcflow))
             && radix.value == 10
@@ -275,23 +282,199 @@ class BclTokenizer(
             start,
             end
         )
+    }*/
+
+    /**
+     * 整数部・小数部の先頭の 0 は省略可能。
+     *
+     * allowLeadingDecimal が false の場合、
+     * .5 や -.5 は受け付けない。
+     *
+     * Radix は廃止し、10進数のみを扱う。
+     */
+    private fun number(allowLeadingDecimal: Boolean = false): Token {
+        val sb = StringBuilder()
+        val start = getCurrentSourcePosition()
+
+        val negative = negativeSign()
+        if (negative) {
+            sb.append(KeyChar.MINUS)
+        }
+
+        if (isOver()) {
+            val end = getPreviousSourcePosition()
+            return invalid(start..end, TokenType.INT, "数字を含まない数値リテラルは無効です")
+        }
+
+        // 整数部
+        val intPart = digits()
+        sb.append(intPart)
+
+        if (intPart.isEmpty()) {
+            if (
+                !allowLeadingDecimal ||
+                isOver() ||
+                peek() != KeyChar.DECIMAL_POINT
+            ) {
+                val end = getPreviousSourcePosition()
+                return invalid(start..end, TokenType.INT, "数字を含まない数値リテラルは無効です")
+            }
+        }
+
+        var isFloat = false
+        var isExponent = false
+
+        // 小数部
+        if (!isOver() && peek() == KeyChar.DECIMAL_POINT) {
+            val nextChar = peek(1)
+
+            // 小数点の直後が数字、または数値の終端なら小数点を受け付ける
+            // これによって 1.0 と 1. を同一視
+            val canConsumeDecimalPoint =
+                nextChar in KeyChar.NUMBER_CHAR_SEQUENCE ||
+                    nextChar == KeyChar.EXPONENTIAL ||
+                    nextChar == null ||
+                    nextChar in KeyChar.WHITESPACE_CHARS ||
+                    nextChar in KeyChar.COMMAND_WORD_TERMINATORS
+
+            if (canConsumeDecimalPoint) {
+                isFloat = true
+                sb.append(KeyChar.DECIMAL_POINT)
+                next()
+
+                val fractionPart = digits()
+                sb.append(fractionPart)
+            }
+        }
+
+        // 整数部が省略されている場合、小数部は必須
+        if (intPart.isEmpty() && sb.length == 1 + if (negative) 1 else 0) {
+            val end = getPreviousSourcePosition()
+            return invalid(start..end, TokenType.FLOAT, "数字を含まない数値リテラルは無効です")
+        }
+
+        // 指数表記
+        if (
+            sender.isMcflow &&
+            !isOver() &&
+            peek() == KeyChar.EXPONENTIAL &&
+            (peek(1) == KeyChar.MINUS || peek(1) in KeyChar.NUMBER_CHAR_SEQUENCE)
+        ) {
+            isExponent = true
+            sb.append(KeyChar.EXPONENTIAL)
+            next()
+            val negative = negativeSign()
+            if (negative) {
+                sb.append(KeyChar.MINUS)
+            }
+
+            if (isOver()) {
+                val end = getPreviousSourcePosition()
+                return invalid(start..end, TokenType.INT, "指数部に数字を含まない数値リテラルは無効です")
+            }
+
+            val exponentDigits = digits()
+
+            if (exponentDigits.isEmpty()) {
+                val end = getPreviousSourcePosition()
+                return invalid(start..end, TokenType.INT, "指数部に数字を含まない数値リテラルは無効です")
+            }
+
+            sb.append(exponentDigits)
+        }
+
+        val str = sb.toString()
+        var end = getPreviousSourcePosition()
+
+        // 数値としての妥当性検証
+        if (isFloat || isExponent) {
+            try {
+                str.toFloat()
+            }
+            catch (_: NumberFormatException) {
+                return invalid(
+                    start..end,
+                    if (isExponent) TokenType.FLOAT_WITH_EXPONENT else TokenType.FLOAT,
+                    "無効な浮動小数点数です: '$str'"
+                )
+            }
+
+            return tokenOf(
+                if (isExponent) TokenType.FLOAT_WITH_EXPONENT else TokenType.FLOAT,
+                str,
+                start,
+                end
+            )
+        }
+
+        try {
+            str.toInt()
+        }
+        catch (_: NumberFormatException) {
+            return invalid(start..end, TokenType.INT, "無効な整数です: '$str'")
+        }
+
+        // 整数接尾辞
+        var signed = true
+        var integerPostfix: Char? = null
+
+        if (!isOver()) {
+            val suffix = peek()
+
+            if (sender.isMcflow && suffix == KeyChar.UNSIGNED) {
+                signed = false
+                end = getCurrentSourcePosition()
+                next()
+            }
+            else if (suffix in KeyChar.INTEGER_POSTFIXES) {
+                integerPostfix = suffix
+                end = getCurrentSourcePosition()
+                next()
+            }
+        }
+
+        if (negative && !signed) {
+            return invalid(
+                start..end,
+                TokenType.UINT,
+                "符号無し整数に負の符号が付いています"
+            )
+        }
+
+        if (integerPostfix != null) {
+            val type = when (integerPostfix) {
+                'd' -> TokenType.TIME_D
+                's' -> TokenType.TIME_S
+                't' -> TokenType.TIME_T
+                'l' -> TokenType.LEVEL
+                else -> throw IllegalStateException("NEVER HAPPENS")
+            }
+
+            return tokenOf(type, str, start, end)
+        }
+
+        return tokenOf(
+            if (signed) TokenType.INT else TokenType.UINT,
+            str,
+            start,
+            end
+        )
     }
 
     /**
-     * " は削除
+     * ', ", ` は削除
      */
     private fun string(): Token {
         val sb = StringBuilder()
 
         val start = getCurrentSourcePosition()
 
-        if (peek() !in KeyChar.QUOTE_CHARS) {
+        if (peek() !in KeyChar.QUOTES.keys || (!sender.isMcflow && peek() != KeyChar.DOUBLE_QUOTE)) {
             // NEVER HAPPENS?
             return invalid(start..start, TokenType.DOUBLE_QUOTED, "文字列の初めにはクォートが必要ですが、'${peek()}' が見つかりました")
         }
 
         val quote = peek()
-        // sb.append(quote)
         next()
 
         if (isOver()) {
@@ -299,10 +482,9 @@ class BclTokenizer(
         }
 
         if (peek() == quote) {
-            // sb.append(quote)
             val end = getCurrentSourcePosition()
             next()
-            return tokenOf(TokenType.DOUBLE_QUOTED, sb.toString(), start, end)
+            return tokenOf(KeyChar.QUOTES[quote]!!, sb.toString(), start, end)
         }
 
         var end: SourcePosition
@@ -310,7 +492,7 @@ class BclTokenizer(
         while (true) {
             if (isOver()) {
                 end = getPreviousSourcePosition()
-                return invalid(start..end, TokenType.DOUBLE_QUOTED, "文字列の解析に失敗しました: 文字列が $quote で閉じられていません: $sb")
+                return invalid(start..end, KeyChar.QUOTES[quote]!!, "文字列の解析に失敗しました: 文字列が $quote で閉じられていません: $sb")
             }
 
             if (peek() == quote) {
@@ -323,7 +505,7 @@ class BclTokenizer(
             }
             else if (peek() == KeyChar.LINEBREAK) {
                 end = getPreviousSourcePosition()
-                return invalid(start..end, TokenType.DOUBLE_QUOTED, "文字列の解析に失敗しました: 文字列が $quote で閉じられていません: $sb")
+                return invalid(start..end, KeyChar.QUOTES[quote]!!, "文字列の解析に失敗しました: 文字列が $quote で閉じられていません: $sb")
             }
             else if (peek() == KeyChar.ESCAPE) {
                 next()
@@ -355,11 +537,7 @@ class BclTokenizer(
             }
         }
 
-        if (quote == KeyChar.SPECIAL_STRING_QUOTE) {
-            return tokenOf(TokenType.BACK_QUOTED, sb.toString(), start, end)
-        }
-
-        return tokenOf(TokenType.DOUBLE_QUOTED, sb.toString(), start, end)
+        return tokenOf(KeyChar.QUOTES[quote]!!, sb.toString(), start, end)
     }
 
     private fun skipComment(comments: MutableList<BclComment>): Boolean {
@@ -436,7 +614,7 @@ class BclTokenizer(
         var current = peek()
 
         // TODO
-        if (current !in KeyChar.SYMBOLS && current !in KeyChar.NUMBER_CHAR_SEQUENCE.slice(0..<Radix.DECIMAL.value)) {
+        if (current !in KeyChar.SYMBOLS && current !in KeyChar.NUMBER_CHAR_SEQUENCE) {
             sb.append(current)
         }
         else {
@@ -462,7 +640,7 @@ class BclTokenizer(
         return tokenOf(TokenType.WORD, sb.toString(), start, end)
     }
 
-    private fun coordinate(marker: Char, type: TokenType): Token {
+    /*private fun coordinate(marker: Char, type: TokenType): Token {
         val start = getCurrentSourcePosition()
 
         if (peek() != marker) {
@@ -478,7 +656,7 @@ class BclTokenizer(
             return tokenOf(type, "0", start, end)
         }
 
-        if (peek() == KeyChar.MINUS || peek() in KeyChar.NUMBER_CHAR_SEQUENCE.slice(0..<Radix.DECIMAL.value)) {
+        if (peek() == KeyChar.MINUS || peek() in KeyChar.NUMBER_CHAR_SEQUENCE) {
             val numToken = number()
 
             if (numToken.type == TokenType.UINT || numToken is Token.Invalid) {
@@ -499,6 +677,65 @@ class BclTokenizer(
         else {
             return tokenOf(type, KeyChar.ZERO.toString(), start, start)
         }
+    }*/
+
+    private fun coordinate(marker: Char, type: TokenType): Token {
+        val start = getCurrentSourcePosition()
+
+        if (peek() != marker) {
+            val found = peek()
+            next()
+
+            val end = getPreviousSourcePosition()
+
+            return invalid(
+                start..end,
+                type,
+                "座標入力は $marker で開始されることが期待されましたが、 $found が見つかりました"
+            )
+        }
+
+        next()
+
+        // 入力末尾なら 0
+        if (isOver()) {
+            val end = getPreviousSourcePosition()
+            return tokenOf(type, KeyChar.ZERO.toString(), start, end)
+        }
+
+        // 数値成分が存在するか確認
+        if (
+            peek() == KeyChar.MINUS ||
+            peek() in KeyChar.NUMBER_CHAR_SEQUENCE ||
+            peek() == KeyChar.DECIMAL_POINT
+        ) {
+            val numToken = number(allowLeadingDecimal = true)
+
+            if (numToken.type == TokenType.UINT || numToken is Token.Invalid) {
+                val end = getPreviousSourcePosition()
+
+                return invalid(
+                    start..end,
+                    type,
+                    "位置成分として無効なトークンです: '${numToken.sourceSpan.getStringFromSourceCode(sourceCode)}'"
+                )
+            }
+
+            return tokenOf(
+                type,
+                numToken.value,
+                start,
+                numToken.sourceSpan.end
+            )
+        }
+
+        // 数値成分が省略されている場合は 0
+        return tokenOf(
+            type,
+            KeyChar.ZERO.toString(),
+            start,
+            start
+        )
     }
 
     private fun token(previous: Token?, comments: MutableList<BclComment>): Token? {
@@ -531,7 +768,7 @@ class BclTokenizer(
 
         val start = getCurrentSourcePosition()
 
-        if (peek() in KeyChar.QUOTE_CHARS) {
+        if (peek() == KeyChar.DOUBLE_QUOTE || (sender.isMcflow && peek() in KeyChar.QUOTES.keys)) {
             if (noSeparator) {
                 next()
                 val end = getPreviousSourcePosition()
@@ -541,9 +778,15 @@ class BclTokenizer(
             return string()
         }
 
-        if ((peek() == KeyChar.MINUS && peek(1) in KeyChar.NUMBER_CHAR_SEQUENCE.slice(0..<Radix.DECIMAL.value)) || peek() in KeyChar.NUMBER_CHAR_SEQUENCE.slice(0..<Radix.DECIMAL.value)) {
-            return number()
+        if (
+            peek() in KeyChar.NUMBER_CHAR_SEQUENCE ||
+            (peek() == KeyChar.MINUS && (peek(1) in KeyChar.NUMBER_CHAR_SEQUENCE || peek(1) == KeyChar.DECIMAL_POINT))
+        ) {
+            return number(allowLeadingDecimal = peek() == KeyChar.MINUS)
         }
+        /*if ((peek() == KeyChar.MINUS && peek(1) in KeyChar.NUMBER_CHAR_SEQUENCE) || peek() in KeyChar.NUMBER_CHAR_SEQUENCE) {
+            return number()
+        }*/
 
         if (peek() == KeyChar.COORDINATE_RELATIVE) {
             return coordinate(KeyChar.COORDINATE_RELATIVE, TokenType.COORDINATE_COMPONENT_RELATIVE)

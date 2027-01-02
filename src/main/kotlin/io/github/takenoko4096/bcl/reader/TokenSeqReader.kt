@@ -347,14 +347,8 @@ open class TokenSeqReader(
         }
 
         val v = when (u.type) {
-            TokenType.INT_RAD2 -> u.value.toInt(2)
-            TokenType.INT_RAD8 -> u.value.toInt(8)
             TokenType.INT -> u.value.toInt()
-            TokenType.INT_RAD16 -> u.value.toInt(16)
-            TokenType.UINT_RAD2 -> u.value.toUInt(2).toInt()
-            TokenType.UINT_RAD8 -> u.value.toUInt(8).toInt()
             TokenType.UINT -> u.value.toUInt().toInt()
-            TokenType.UINT_RAD16 -> u.value.toUInt(16).toInt()
             else -> {
                 next()
                 val end = getPreviousTokenEndPosition()
@@ -487,6 +481,12 @@ open class TokenSeqReader(
             }
             TokenType.COORDINATE_COMPONENT_RELATIVE -> {
                 next()
+                if (t is Token.Invalid) {
+                    System.err.println("は？？？？？？？？？？？？？？？？？？？")
+                }
+                else if (t.value.contains("位置成分として無効なトークン")) {
+                    System.err.println(t.javaClass.simpleName)
+                }
                 return CoordinateComponent.Relative(t.value.toFloat())
             }
             TokenType.COORDINATE_COMPONENT_LOCAL -> {

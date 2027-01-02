@@ -35,6 +35,8 @@ import io.github.takenoko4096.bcl.tokenizer.SourceSpan
 import io.github.takenoko4096.bcl.tokenizer.Symbol
 import io.github.takenoko4096.bcl.tokenizer.Token
 import io.github.takenoko4096.bcl.tokenizer.TokenType
+import io.github.takenoko4096.bcl.tokenizer.TokenType.INT
+import io.github.takenoko4096.bcl.tokenizer.TokenType.UINT
 
 @Deprecated("No longer in use")
 class BclParser(
@@ -489,7 +491,7 @@ class BclParser(
         return if (token `is` Symbol.PARENTHESIS_START) {
             group()
         }
-        else if (token.type in TokenType.TOKEN_TYPES_INTEGER) {
+        else if (token.type in setOf(INT, UINT)) {
             integer()
         }
         else if (token.type == TokenType.WORD) {
@@ -582,14 +584,8 @@ class BclParser(
         val token = peekIgnoreNewLine()
 
         val constant = when (token.type) {
-            TokenType.INT_RAD2 -> token.value.toInt(2)
-            TokenType.INT_RAD8 -> token.value.toInt(8)
             TokenType.INT -> token.value.toInt()
-            TokenType.INT_RAD16 -> token.value.toInt(16)
-            TokenType.UINT_RAD2 -> token.value.toUInt(2).toInt()
-            TokenType.UINT_RAD8 -> token.value.toUInt(8).toInt()
             TokenType.UINT -> token.value.toUInt().toInt()
-            TokenType.UINT_RAD16 -> token.value.toUInt(16).toInt()
             else -> {
                 diagnostics.add(diagnostic(token.sourceSpan, "無効なトークンタイプです: ${token.type}"))
                 nextIgnoreNewLine()

@@ -2,7 +2,13 @@ package io.github.takenoko4096.bcl.tokenizer
 
 import java.util.Objects
 
+/**
+ * end exclusive
+ */
 class SourceRange(val start: SourcePosition, val endExclusive: SourcePosition) {
+    private typealias Lsp4jRange = org.eclipse.lsp4j.Range
+    // private typealias TreeSitterRange = io.github.treesitter.jtreesitter.Range
+
     init {
         require(start.index <= endExclusive.index)
     }
@@ -37,6 +43,19 @@ class SourceRange(val start: SourcePosition, val endExclusive: SourcePosition) {
         return "SourceRange { [$start, $endExclusive) }"
     }
 
+    fun toLsp4jRange(sourceCode: String): Lsp4jRange {
+        val endExclusive = SourcePosition.toSourcePosition(
+            sourceCode,
+            endExclusive.index,
+        ) ?: throw IllegalArgumentException("SourceSpan end exceeds source code length: endExclusive.index = ${endExclusive.index}, sourceCode.length = ${sourceCode.length}")
+
+        return Lsp4jRange(
+            start.toLsp4jPosition(),
+            endExclusive.toLsp4jPosition(),
+        )
+    }
+
+    @Deprecated("できるだけ使わないようにしようね")
     fun toSourceSpan(sourceCode: String): SourceSpan {
         if (isEmpty) {
             throw IllegalStateException("This source range is empty")

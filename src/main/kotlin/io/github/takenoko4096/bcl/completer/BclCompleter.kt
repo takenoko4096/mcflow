@@ -4,7 +4,6 @@ import io.github.takenoko4096.bcl.brigadier.value.NamespacedIdentifier
 import io.github.takenoko4096.bcl.brigadier.value.json.schema.CommandJsonSchema
 import io.github.takenoko4096.bcl.brigadier.value.misc.InvertibleIntegerRange
 import io.github.takenoko4096.bcl.tokenizer.KeyChar
-import io.github.takenoko4096.bcl.tokenizer.Radix
 import io.github.takenoko4096.bcl.tokenizer.SourcePosition
 import io.github.takenoko4096.bcl.tokenizer.SourceSpan
 import org.eclipse.lsp4j.CompletionItem
@@ -142,7 +141,7 @@ class BclCompleter(val context: BclCompletionContext) {
     private fun digits(): String {
         val sb = StringBuilder()
 
-        val numbers = KeyChar.NUMBER_CHAR_SEQUENCE.slice(0..<Radix.DECIMAL.value)
+        val numbers = KeyChar.NUMBER_CHAR_SEQUENCE
 
         while (!isOver() && peek() in numbers) {
             sb.append(peek())
@@ -213,7 +212,7 @@ class BclCompleter(val context: BclCompletionContext) {
             return sb.toString()
         }
 
-        if (peek() == KeyChar.MINUS || peek() in KeyChar.NUMBER_CHAR_SEQUENCE.slice(0..<Radix.DECIMAL.value)) {
+        if (peek() == KeyChar.MINUS || peek() in KeyChar.NUMBER_CHAR_SEQUENCE) {
             val max = readInteger()
             sb.append(max)
             return sb.toString()
@@ -279,7 +278,7 @@ class BclCompleter(val context: BclCompletionContext) {
         return if (isOver()) {
             sb.toString()
         }
-        else if (peek() == KeyChar.MINUS || peek() in KeyChar.NUMBER_CHAR_SEQUENCE.slice(0..<Radix.DECIMAL.value)) {
+        else if (peek() == KeyChar.MINUS || peek() in KeyChar.NUMBER_CHAR_SEQUENCE) {
             sb.append(readNumber().input)
             sb.toString()
         }
@@ -418,7 +417,7 @@ class BclCompleter(val context: BclCompletionContext) {
 
         val quote = peek()
 
-        if (quote != KeyChar.STRING_QUOTE) {
+        if (quote != KeyChar.DOUBLE_QUOTE) {
             return QuotedString("", opened = false, closed = false)
         }
 
@@ -464,7 +463,7 @@ class BclCompleter(val context: BclCompletionContext) {
             return QuotableString("")
         }
 
-        if (peek() == KeyChar.STRING_QUOTE) {
+        if (peek() == KeyChar.DOUBLE_QUOTE) {
             return readQuotedString()
         }
 
