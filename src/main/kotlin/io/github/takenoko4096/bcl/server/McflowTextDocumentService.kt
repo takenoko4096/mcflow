@@ -154,8 +154,6 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
         val tokenizer = BclTokenizer(sourceCode, sender = state.sender, interpretComments = true)
         val (tokens, comments) = tokenizer.tokenize()
 
-        oldTree.close()
-
         // 全文意味解析
         val analyzer = BclDocumentSemanticAnalyzer(state.sender, server.vanillaCommandDispatcher, server.commentCommandDispatcher)
         val context = BclDocumentSemanticAnalyzationContext(sourceCode, tokens)
@@ -172,6 +170,8 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
             newTree,
             semanticAnalysis = analysis
         )
+
+        oldTree.close()
     }
 
     override fun didSave(params: DidSaveTextDocumentParams) {}
@@ -357,13 +357,8 @@ class McflowTextDocumentService(private val server: BedrockCommandLanguageServer
             }
 
         val result = commandView.commandLineParseResult
-        // val subSourceCode = commandView.subSourceCodeUntil(cursor.index)
         val subReader = commandView.subReaderUntil(cursor.index)
         val subResult = result.dispatcher.parse(subReader, state.sender)
-
-        /*System.err.println("sub source code: $subSourceCode")
-        System.err.println("source span: ${subReader.sourceSpan.getStringFromSourceCode(state.sourceCode)}, sub tokens: ${subReader.tokens}")
-        System.err.println(subResult.completionCandidates)*/
 
         val items = mutableListOf<CompletionItem>()
 

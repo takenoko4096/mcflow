@@ -31,24 +31,26 @@ class EntitySelector(val type: SelectorType, val arguments: SelectorArguments) {
     }
 
     companion object {
-        fun parse(context: ArgumentParseContext, range: SourceRange, sender: CommandSender, fallbackSourceSpan: SourceSpan): ArgumentParseResult<EntitySelector> {
+        fun parse(context: ArgumentParseContext, range: SourceRange, fallbackSourceRange: SourceRange): ArgumentParseResult<EntitySelector> {
             val type = EntitySelectorArgumentType()
 
             if (range.isEmpty) {
+                context.diagnostics.add(BclDiagnostic(
+                    "空のセレクターは無効です",
+                    context.reader.sourceCode,
+                    fallbackSourceRange
+                ))
+
                 return NoValuedArgument(
                     type,
-                    fallbackSourceSpan,
-                    listOf(BclDiagnostic(
-                        "空のセレクターは無効です",
-                        context.reader.sourceCode,
-                        fallbackSourceSpan
-                    ))
+                    fallbackSourceRange.toSourceSpan(context.reader.sourceCode), // safe
+                    context.diagnostics
                 )
             }
 
-            val string = range.subSourceCode(context.reader.sourceCode)
-            val tokenizer = BclTokenizer(string, sender, interpretComments = false)
-            val tokens = tokenizer.tokenize().tokens
+            val string = range.substring(context.reader.sourceCode)
+            val tokenizer = BclTokenizer(string, context.sender, interpretComments = false)
+            val tokens = tokenizer.tokenize().tokens.map { it.addOffset(context.reader.sourceCode, range.start.index) }
 
             val sourceSpan = range.toSourceSpan(context.reader.sourceCode)
             val overSourcePosition = SourcePosition.toSourcePosition(context.reader.sourceCode, range.endExclusive.index)!!
@@ -61,12 +63,33 @@ class EntitySelector(val type: SelectorType, val arguments: SelectorArguments) {
                 ::BclParseException
             )
 
-            return type.parse(context.copy(reader = reader))
+            val start = reader.getCurrentTokenStartPosition()
+
+            val selector = try {
+                type.parse(context.copy(reader = reader))
+            }
+            catch (error: BclTokenSeqReadException) {
+                context.diagnostics.add(reader.diagnostic(error.sourceRange, error.description))
+                null
+            }
+
+            val end = reader.getPreviousTokenEndPosition()
+
+            val result = selector ?: NoValuedArgument(type, start..end, context.diagnostics)
+
+            if (!reader.isOver() && selector != null) {
+                // 解析成功、 but 余計なのがあったとき
+                context.diagnostics.add(reader.diagnostic(reader.getRemainingSourceSpan(), "セレクターの終了後に無効な文字列があります"))
+                context.semanticTokens.add(BclSemanticToken(BclSemanticTokenType.ERROR, reader.getRemainingSourceSpan()))
+            }
+
+            return result
         }
 
         /**
          * @param string must be normalized
          */
+        @Deprecated("use parse(ArgumentParseContext, SourceRange, CommandSender, SourceRange)")
         fun parse(context: ArgumentParseContext, string: String, offset: SourcePosition?, fallbackSourceSpan: SourceSpan): ArgumentParseResult<EntitySelector> {
             val dummyDiags = mutableListOf<BclDiagnostic>()
             val dummySemcs = mutableListOf<BclSemanticToken>()

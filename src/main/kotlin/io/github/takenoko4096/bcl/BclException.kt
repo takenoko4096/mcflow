@@ -2,14 +2,18 @@ package io.github.takenoko4096.bcl
 
 import io.github.takenoko4096.bcl.reader.BclTokenSeqReadException
 import io.github.takenoko4096.bcl.tokenizer.KeyChar
+import io.github.takenoko4096.bcl.tokenizer.SourceRange
 import io.github.takenoko4096.bcl.tokenizer.SourceSpan
 
 abstract class BclException protected constructor(
     val description: String,
-    sourceCode: String,
+    val sourceCode: String,
     val sourceSpan: SourceSpan,
     cause: Throwable?
 ) : RuntimeException(getPointedMessage(description, sourceCode, sourceSpan), cause) {
+    val sourceRange: SourceRange
+        get() = sourceSpan.toSourceRange(sourceCode)
+
     companion object {
         const val ERROR_POINTER_SPAN_SIZE = 48
 

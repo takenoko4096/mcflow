@@ -153,6 +153,7 @@ data class SourcePosition(val line: Int, val column: Int, val index: Int) {
 
         /**
          * Absolute UTF-16 index -> SourcePosition
+         * @return `null` when `index` is negative or over `sourceCode.length`
          */
         fun toSourcePosition(sourceCode: String, index: Int): SourcePosition? {
             if (index !in 0..sourceCode.length) return null
@@ -161,7 +162,7 @@ data class SourcePosition(val line: Int, val column: Int, val index: Int) {
             var lineStart = 0
 
             for (i in 0 until index) {
-                if (sourceCode[i] == '\n') {
+                if (sourceCode[i] == KeyChar.LINEBREAK) {
                     line++
                     lineStart = i + 1
                 }

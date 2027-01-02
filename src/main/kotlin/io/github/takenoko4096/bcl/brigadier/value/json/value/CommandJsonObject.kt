@@ -7,7 +7,7 @@ import kotlin.reflect.cast
 class CommandJsonObject(
     val entries: List<Pair<CommandJsonString, CommandJsonValue<*>>>,
     sourceSpan: SourceSpan
-) : CommandJsonValue<List<Pair<CommandJsonValue<String>, CommandJsonValue<*>>>>(entries, sourceSpan) {
+) : CommandJsonValue<List<Pair<CommandJsonString, CommandJsonValue<*>>>>(entries, sourceSpan) {
     operator fun contains(key: String): Boolean {
         return entries.any { it.first.value == key }
     }
@@ -19,8 +19,8 @@ class CommandJsonObject(
     /**
      * この辺のメソッドを使うときはキャスト例外が発生しないように気を付けて
      */
-    fun getStrings(key: String): List<CommandJsonValue<String>> {
-        return entries.filter { it.first.value == key }.map { it.second as CommandJsonValue<String> }
+    fun getStrings(key: String): List<CommandJsonString> {
+        return entries.filter { it.first.value == key }.map { it.second as CommandJsonString }
     }
 
     fun getAny(key: String): List<CommandJsonValue<*>> {

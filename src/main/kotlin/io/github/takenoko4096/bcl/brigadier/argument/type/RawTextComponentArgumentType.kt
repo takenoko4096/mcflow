@@ -3,18 +3,22 @@ package io.github.takenoko4096.bcl.brigadier.argument.type
 import io.github.takenoko4096.bcl.WithSpan
 import io.github.takenoko4096.bcl.brigadier.argument.Argument
 import io.github.takenoko4096.bcl.brigadier.argument.ArgumentParseContext
+import io.github.takenoko4096.bcl.brigadier.argument.ArgumentParseResult
 import io.github.takenoko4096.bcl.brigadier.argument.NoValuedArgument
 import io.github.takenoko4096.bcl.brigadier.value.entity.EntitySelector
 import io.github.takenoko4096.bcl.brigadier.value.json.value.CommandJsonArray
 import io.github.takenoko4096.bcl.brigadier.value.json.value.CommandJsonObject
 import io.github.takenoko4096.bcl.brigadier.value.json.schema.CommandJsonSchema
 import io.github.takenoko4096.bcl.brigadier.value.json.schema.ObjectSchema
+import io.github.takenoko4096.bcl.brigadier.value.json.value.CommandJsonString
 import io.github.takenoko4096.bcl.brigadier.value.text.AbstractTextComponent
 import io.github.takenoko4096.bcl.brigadier.value.text.RawText
 import io.github.takenoko4096.bcl.brigadier.value.text.ScoreComponent
 import io.github.takenoko4096.bcl.brigadier.value.text.SelectorComponent
 import io.github.takenoko4096.bcl.brigadier.value.text.TextComponent
 import io.github.takenoko4096.bcl.brigadier.value.text.TranslateComponent
+import io.github.takenoko4096.bcl.tokenizer.SourcePosition
+import io.github.takenoko4096.bcl.tokenizer.SourceRange
 
 class RawTextComponentArgumentType : JsonObjectArgumentType<RawText>("rawtext") {
     val rawtext: ObjectSchema
@@ -99,6 +103,19 @@ class RawTextComponentArgumentType : JsonObjectArgumentType<RawText>("rawtext") 
         return RawText(components, obj)
     }
 
+    private fun parseQuotedSelectorString(context: ArgumentParseContext, string: CommandJsonString): ArgumentParseResult<EntitySelector> {
+        val sourceRange = string.sourceSpan.toSourceRange(context.reader.sourceCode)
+
+        return EntitySelector.parse(
+            context,
+            SourceRange(
+                SourcePosition.toSourcePosition(context.reader.sourceCode, sourceRange.start.index + 1)!!,
+                SourcePosition.toSourcePosition(context.reader.sourceCode, sourceRange.endExclusive.index - 1)!!
+            ),
+            sourceRange
+        )
+    }
+
     private fun toComponent(context: ArgumentParseContext, obj: CommandJsonObject): AbstractTextComponent {
         val (reader, _, _, diagnostics, _) = context
 
@@ -113,8 +130,7 @@ class RawTextComponentArgumentType : JsonObjectArgumentType<RawText>("rawtext") 
                 val objectives = it.getStrings("objective")
 
                 val selectors = names.mapNotNull { name ->
-                    val offset = name.sourceSpan.trimEdge()?.start
-                    val result = EntitySelector.parse(context, name.value, offset, name.sourceSpan)
+                    val result = parseQuotedSelectorString(context, name)
                     if (result is Argument) {
                         name to result.value
                     }
@@ -143,11 +159,10 @@ class RawTextComponentArgumentType : JsonObjectArgumentType<RawText>("rawtext") 
             val selectors = obj.getStrings("selector")
 
             val selectorComponents = selectors.mapNotNull { string ->
-                val offset = string.sourceSpan.trimEdge()?.start
-                val v = when (val selectorParseResult = EntitySelector.parse(context, string.value, offset, string.sourceSpan)) {
+                val v = when (val result = parseQuotedSelectorString(context, string)) {
                     is Argument<EntitySelector> -> {
                         SelectorComponent(
-                            WithSpan(selectorParseResult.value, string.sourceSpan),
+                            WithSpan(result.value, string.sourceSpan),
                             obj
                         )
                     }

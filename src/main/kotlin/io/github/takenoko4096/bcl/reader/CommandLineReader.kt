@@ -188,10 +188,11 @@ class CommandLineReader(
         }
 
         fun from(sourceCode: String, sourceRange: SourceRange, sender: CommandSender): CommandLineReader {
-            val subSourceCode = sourceRange.subSourceCode(sourceCode)
+            val subSourceCode = sourceRange.substring(sourceCode)
             val tokenizer = BclTokenizer(subSourceCode, sender, interpretComments = true)
             val subTokens = tokenizer.tokenize().tokens.map { it.addOffset(sourceCode, sourceRange.start.index) }
             val overSourcePosition = SourcePosition.toSourcePosition(sourceCode, sourceRange.endExclusive.index)!!
+
             return from(sourceCode, subTokens, sourceRange.toSourceSpan(sourceCode), overSourcePosition, sender)
         }
 

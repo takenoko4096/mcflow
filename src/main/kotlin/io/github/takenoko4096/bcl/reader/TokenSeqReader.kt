@@ -21,6 +21,7 @@ import io.github.takenoko4096.bcl.server.BclSemanticTokenType
 import io.github.takenoko4096.bcl.tokenizer.`!is`
 import io.github.takenoko4096.bcl.tokenizer.KeyChar
 import io.github.takenoko4096.bcl.tokenizer.SourcePosition
+import io.github.takenoko4096.bcl.tokenizer.SourceRange
 import io.github.takenoko4096.bcl.tokenizer.SourceSpan
 import io.github.takenoko4096.bcl.tokenizer.Symbol
 import io.github.takenoko4096.bcl.tokenizer.Token
@@ -546,6 +547,10 @@ open class TokenSeqReader(
         return BclDiagnostic(message, sourceCode, sourceSpan, severity)
     }
 
+    fun diagnostic(sourceRange: SourceRange, message: String, severity: BclSeverity = BclSeverity.ERROR): BclDiagnostic {
+        return BclDiagnostic(message, sourceCode, sourceRange, severity)
+    }
+
     fun readIntRange(allowExtendedNotation: Boolean = false): IntRange {
         val start = getCurrentTokenStartPosition()
         val t = peek()
@@ -1047,7 +1052,7 @@ open class TokenSeqReader(
             TokenType.DOUBLE_QUOTED -> {
                 next()
                 val vEnd = getPreviousTokenEndPosition()
-                semanticTokens.add(BclSemanticToken(BclSemanticTokenType.STRING, vStart..vEnd))
+                semanticTokens.add(BclSemanticToken(BclSemanticTokenType.STRING, vStart..vStart))
                 CommandJsonString(t.value, vStart..vEnd)
             }
             TokenType.SYMBOL -> {

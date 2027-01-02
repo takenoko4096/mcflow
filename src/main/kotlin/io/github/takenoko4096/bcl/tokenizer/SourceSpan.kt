@@ -46,6 +46,7 @@ data class SourceSpan(val start: SourcePosition, val end: SourcePosition) {
     /**
      * 先頭と末尾の1文字を除いた範囲。
      */
+    @Deprecated("手動でやれ")
     fun trimEdge(sourceCode: String): SourceSpan? {
         val newStartIndex = startIndex + 1
         val newEndIndex = end.index - 1
@@ -87,7 +88,7 @@ data class SourceSpan(val start: SourcePosition, val end: SourcePosition) {
      *
      * 全ての演算を絶対インデックス基準で行う。
      */
-    fun exclude(exclusions: List<SourceSpan>, sourceCode: String): List<SourceSpan> {
+    fun exclude(sourceCode: String, exclusions: List<SourceSpan>): List<SourceSpan> {
         var remaining = listOf(startIndex until endIndexExclusive)
 
         for (exclusion in exclusions) {
@@ -157,9 +158,16 @@ data class SourceSpan(val start: SourcePosition, val end: SourcePosition) {
     }
 
     fun toLsp4jRange(sourceCode: String): Range {
+        val endI = if (end.index == sourceCode.length) {
+            end.index
+        }
+        else {
+            endIndexExclusive
+        }
+
         val endExclusive = SourcePosition.toSourcePosition(
             sourceCode,
-            endIndexExclusive,
+            endI,
         ) ?: throw IllegalArgumentException("SourceSpan end exceeds source code length: endIndexExclusive = $endIndexExclusive, sourceCode.length = ${sourceCode.length}")
 
         return Range(

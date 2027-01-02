@@ -10,6 +10,10 @@ import io.github.takenoko4096.bcl.brigadier.value.json.value.CommandJsonObject
 import io.github.takenoko4096.bcl.brigadier.value.json.value.CommandJsonValue
 import io.github.takenoko4096.bcl.brigadier.value.json.schema.CommandJsonSchema
 import io.github.takenoko4096.bcl.brigadier.value.json.schema.ObjectSchema
+import io.github.takenoko4096.bcl.brigadier.value.json.value.CommandJsonBoolean
+import io.github.takenoko4096.bcl.brigadier.value.json.value.CommandJsonNull
+import io.github.takenoko4096.bcl.brigadier.value.json.value.CommandJsonNumber
+import io.github.takenoko4096.bcl.brigadier.value.json.value.CommandJsonString
 import io.github.takenoko4096.bcl.completer.BclCompleter
 import io.github.takenoko4096.bcl.completer.BclCompletionContext
 import io.github.takenoko4096.bcl.reader.BclTokenSeqReadException
@@ -51,11 +55,10 @@ abstract class JsonObjectArgumentType<T>(name: String) : ArgumentType<T>(name) {
         when (value) {
             is CommandJsonObject -> colorObject(value, context, semanticTokens)
             is CommandJsonArray -> colorArray(value, context, semanticTokens)
-            else -> when (value.value) {
-                is Boolean -> semanticTokens.add(BclSemanticToken(BclSemanticTokenType.BOOLEAN, value.sourceSpan))
-                is Number -> semanticTokens.add(BclSemanticToken(BclSemanticTokenType.NUMBER, value.sourceSpan))
-                is String -> colorString(value as CommandJsonValue<String>, context, BclSemanticTokenType.STRING, semanticTokens)
-            }
+            is CommandJsonNumber -> semanticTokens.add(BclSemanticToken(BclSemanticTokenType.NUMBER, value.sourceSpan))
+            is CommandJsonString -> colorString(value, context, BclSemanticTokenType.STRING, semanticTokens)
+            is CommandJsonBoolean -> semanticTokens.add(BclSemanticToken(BclSemanticTokenType.BOOLEAN, value.sourceSpan))
+            is CommandJsonNull -> semanticTokens.add(BclSemanticToken(BclSemanticTokenType.LITERAL, value.sourceSpan))
         }
     }
 
@@ -63,11 +66,14 @@ abstract class JsonObjectArgumentType<T>(name: String) : ArgumentType<T>(name) {
         arr.list.forEach { colorValue(it, context, semanticTokens) }
     }
 
-    private fun colorString(string: CommandJsonValue<String>, context: ArgumentParseContext,  type: BclSemanticTokenType, semanticTokens: MutableList<BclSemanticToken>) {
-        for (span in string.sourceSpan.exclude(
-            sourceCode = context.reader.sourceCode,
-            exclusions = semanticTokens.filter { it.sourceSpan in string.sourceSpan }.map { it.sourceSpan }
-        )) {
+    private fun colorString(string: CommandJsonString, context: ArgumentParseContext, type: BclSemanticTokenType, semanticTokens: MutableList<BclSemanticToken>) {
+        val sourceCode = context.reader.sourceCode
+        val exclusions = semanticTokens
+            // interpret() 後に呼ばれるので、そこで追加された semantic token の位置を除外しないといけない
+            .filter { it.sourceSpan in string.sourceSpan }
+            .map { it.sourceSpan }
+
+        for (span in string.sourceSpan.exclude(sourceCode, exclusions)) {
             semanticTokens.add(BclSemanticToken(type, span))
         }
     }
