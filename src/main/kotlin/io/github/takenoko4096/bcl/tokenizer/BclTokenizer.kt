@@ -182,6 +182,7 @@ class BclTokenizer(
         sb.append(intPart)
 
         // ([0] == 小数点 or 指数指定 'e') and 10進 and ([1] <: 基数)
+        // TODO: 小数点以下省略, (絶対座標 & 整数部0 & 正) を除いて整数部0の小数の0は省略できる
         if (!isOver()
             && (peek() == KeyChar.DECIMAL_POINT || (peek() == KeyChar.EXPONENTIAL && sender.isMcflow))
             && radix.value == 10
